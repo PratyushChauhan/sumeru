@@ -704,19 +704,21 @@ pub fn transport_fingerprint(server: &McpServer) -> String {
 pub fn redact(text: &str) -> String {
     let lower = text.to_ascii_lowercase(); // ASCII-only change keeps byte offsets
     let stop = |c: char| c.is_whitespace() || matches!(c, '"' | '\'' | ',' | ';' | '&');
-    let mut spans: Vec<(usize, usize)> = ["bearer ", "authorization=", "api_key="]
+    let mut starts: Vec<usize> = ["bearer ", "authorization=", "api_key="]
         .iter()
         .flat_map(|n| lower.match_indices(n).map(move |(i, _)| i + n.len()))
-        .map(|s| (s, text[s..].find(stop).map_or(text.len(), |i| s + i)))
         .collect();
-    spans.sort_unstable();
+    starts.sort_unstable();
     let (mut out, mut pos) = (String::with_capacity(text.len()), 0);
-    for (start, end) in spans {
-        if start >= pos {
-            out += &text[pos..start];
-            out += "***";
+    for start in starts {
+        // A value starting inside the last one ends at the same stop, so skipping it keeps the
+        // scan linear: each byte is searched at most once.
+        if start < pos {
+            continue;
         }
-        pos = pos.max(end);
+        out += &text[pos..start];
+        out += "***";
+        pos = text[start..].find(stop).map_or(text.len(), |i| start + i);
     }
     out + &text[pos..]
 }

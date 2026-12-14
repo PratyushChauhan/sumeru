@@ -45,7 +45,7 @@ jobs:
       - run: npm ci
 
       - name: Lint and test (zero warnings)
-        run: npm run lint && npm test && cd src-tauri && cargo clippy --all-targets -- -D warnings && cargo test
+        run: npm run lint && npm test && mkdir -p src-tauri/resources/docs && cd src-tauri && cargo clippy --all-targets -- -D warnings && cargo test
 
       - name: Build the native macOS app and run Swift tests
         if: matrix.platform == 'macos-latest'

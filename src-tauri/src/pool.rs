@@ -196,34 +196,18 @@ async fn connect(
     server: &McpServer,
     limit: Duration,
 ) -> Result<RunningService<RoleClient, ()>, ConfigError> {
-    let needs_secrets = match &server.transport {
-        McpTransport::Stdio { env_keys, .. } => !env_keys.is_empty(),
-        McpTransport::Http {
-            header_keys,
-            has_bearer,
-            ..
-        } => *has_bearer || !header_keys.is_empty(),
-    };
     let connecting = async {
-        // Another process may have saved new credentials since; (re)loading may wait on its
-        // `vault.lock`, so it runs off the async workers, within `limit`, and leaves the reads
-        // below warm. Secretless servers never touch the keychain.
-        if needs_secrets {
-            tokio::task::spawn_blocking(config::reload_secrets)
-                .await
-                .map_err(|e| ConfigError::msg(e.to_string()))??;
-        }
+        // Secret reads may wait on another process's `vault.lock` or on a write holding `VAULT`,
+        // so they run off the async workers, where `limit` can still end the attempt.
+        let (id, transport) = (server.id.clone(), server.transport.clone());
+        let (secrets, bearer) = tokio::task::spawn_blocking(move || load_secrets(&id, &transport))
+            .await
+            .map_err(|e| ConfigError::msg(e.to_string()))??;
         match &server.transport {
-            McpTransport::Stdio {
-                command,
-                args,
-                env_keys,
-            } => connect_stdio(&server.id, command, args, env_keys).await,
-            McpTransport::Http {
-                url,
-                header_keys,
-                has_bearer,
-            } => connect_http(&server.id, url, header_keys, *has_bearer).await,
+            McpTransport::Stdio { command, args, .. } => {
+                connect_stdio(command, args, secrets).await
+            }
+            McpTransport::Http { url, .. } => connect_http(url, secrets, bearer).await,
         }
     };
     tokio::time::timeout(limit, connecting).await.map_err(|_| {
@@ -234,18 +218,49 @@ async fn connect(
     })?
 }
 
-/// Inputs: mcp id, command, args, env secret keys. Outputs: RunningService over the child's
-/// stdio with only PATH, HOME and the stored env secrets set.
+/// Stored secrets an upstream is sent: env vars or headers as (key, value), and the bearer.
+type Secrets = (Vec<(String, String)>, Option<String>);
+
+/// Inputs: mcp id, transport. Outputs: the stored secrets it sends, (env vars or headers as
+/// (key, value), bearer), re-read from the keychain first since another process may have saved
+/// new ones. Blocking. Secretless servers never touch the keychain.
+fn load_secrets(id: &str, transport: &McpTransport) -> Result<Secrets, ConfigError> {
+    let (env, keys, has_bearer) = match transport {
+        McpTransport::Stdio { env_keys, .. } => (true, env_keys, false),
+        McpTransport::Http {
+            header_keys,
+            has_bearer,
+            ..
+        } => (false, header_keys, *has_bearer),
+    };
+    if keys.is_empty() && !has_bearer {
+        return Ok((Vec::new(), None));
+    }
+    config::reload_secrets()?;
+    let mut found = Vec::new();
+    for key in keys {
+        let value = if env {
+            get_env_secret(id, key)?
+        } else {
+            get_header_secret(id, key)?
+        };
+        found.extend(value.map(|v| (key.clone(), v)));
+    }
+    let bearer = if has_bearer {
+        get_bearer_secret(id)?
+    } else {
+        None
+    };
+    Ok((found, bearer))
+}
+
+/// Inputs: command, args, env secrets. Outputs: RunningService over the child's stdio with only
+/// PATH, HOME and those secrets set.
 async fn connect_stdio(
-    id: &str,
     command: &str,
     args: &[String],
-    env_keys: &[String],
+    env: Vec<(String, String)>,
 ) -> Result<RunningService<RoleClient, ()>, ConfigError> {
-    let mut env = Vec::new();
-    for key in env_keys {
-        env.extend(get_env_secret(id, key)?.map(|val| (key, val)));
-    }
     let cmd = Command::new(command).configure(|c| {
         c.args(args);
         c.env_clear();
@@ -264,31 +279,26 @@ async fn connect_stdio(
         .map_err(|e| ConfigError::msg(redact(&e.to_string())))
 }
 
-/// Inputs: mcp id, URL, header secret keys, whether to send the stored bearer. Outputs:
-/// RunningService over streamable HTTP (no redirects, 10s connect / 60s read timeouts).
+/// Inputs: URL, header secrets, optional bearer. Outputs: RunningService over streamable HTTP
+/// (no redirects, 10s connect / 60s read timeouts).
 async fn connect_http(
-    id: &str,
     url: &str,
-    header_keys: &[String],
-    has_bearer: bool,
+    secrets: Vec<(String, String)>,
+    bearer: Option<String>,
 ) -> Result<RunningService<RoleClient, ()>, ConfigError> {
     config::validate_http_url(url)?;
     let mut headers = HashMap::new();
-    for key in header_keys {
-        if let Some(val) = get_header_secret(id, key)? {
-            let name = HeaderName::from_bytes(key.as_bytes())
-                .map_err(|e| ConfigError::msg(e.to_string()))?;
-            let value = HeaderValue::from_str(&val).map_err(|e| ConfigError::msg(e.to_string()))?;
-            headers.insert(name, value);
-        }
+    for (key, val) in secrets {
+        let name =
+            HeaderName::from_bytes(key.as_bytes()).map_err(|e| ConfigError::msg(e.to_string()))?;
+        let value = HeaderValue::from_str(&val).map_err(|e| ConfigError::msg(e.to_string()))?;
+        headers.insert(name, value);
     }
     let mut cfg = StreamableHttpClientTransportConfig::with_uri(url.to_string())
         .custom_headers(headers)
         .reinit_on_expired_session(true);
-    if has_bearer {
-        if let Some(token) = get_bearer_secret(id)? {
-            cfg = cfg.auth_header(token);
-        }
+    if let Some(token) = bearer {
+        cfg = cfg.auth_header(token);
     }
     let client = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())

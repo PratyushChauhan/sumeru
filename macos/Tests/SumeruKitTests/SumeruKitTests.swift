@@ -205,7 +205,7 @@ let servers = ["a", "b", "c"].map { Server(id: $0, name: $0, enabled: true, tran
         let engine = EngineProcess(executable: try fakeEngine("exec >&-; cat >/dev/null"))
         let call = Task { try await engine.run("x") }
         for _ in 0..<40 { if await engine.isReading == false { break }; try await Task.sleep(for: .milliseconds(50)) }
-        #expect(await engine.isReading == false) // unhooked at EOF instead of refiring forever
+        try #require(await engine.isReading == false) // unhooked at EOF, not refiring forever
         await engine.stop()
         await #expect(throws: EngineError("Sumeru engine stopped")) { try await call.value }
     }
