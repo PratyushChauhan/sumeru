@@ -178,7 +178,12 @@ async fn upsert_server(app: &App, a: UpsertServer) -> Result<String, String> {
     if let McpTransport::Http { has_bearer, .. } = &mut transport {
         let keep_bearer = !*has_bearer
             && a.secrets.bearer.as_ref().is_none_or(|b| b.is_empty())
-            && config::get_bearer_secret(&id).is_some();
+            && off_worker({
+                let id = id.clone();
+                move || config::get_bearer_secret(&id)
+            })
+            .await?
+            .is_some();
         if keep_bearer {
             *has_bearer = true;
         }
@@ -205,11 +210,23 @@ async fn upsert_server(app: &App, a: UpsertServer) -> Result<String, String> {
         })
     })
     .await?;
-    if let Some(prev) = &previous {
-        prune_secrets(prev, &server).map_err(|e| e.to_string())?;
+    if let Some(prev) = previous {
+        off_worker(move || prune_secrets(&prev, &server)).await?;
     }
     app.pool.invalidate(&id).await;
     Ok(id)
+}
+
+/// Inputs: blocking secret I/O (a cold vault read or a write may wait up to 10 min on another
+/// process's `vault.lock`). Outputs: its result, run on the blocking pool so async workers don't
+/// stall.
+async fn off_worker<T: Send + 'static>(
+    io: impl FnOnce() -> Result<T, config::ConfigError> + Send + 'static,
+) -> Result<T, String> {
+    let joined = tokio::task::spawn_blocking(io)
+        .await
+        .map_err(|e| e.to_string())?;
+    joined.map_err(|e| e.to_string())
 }
 
 /// Inputs: app state, a change to the config (may fail). Outputs: the change's result once the
@@ -337,13 +354,13 @@ async fn remove_key(app: &App, id: String) -> Result<(), String> {
         Ok(())
     })
     .await?;
-    config::delete_key_token(&id).map_err(|e| e.to_string())?;
+    off_worker(move || config::delete_key_token(&id)).await?;
     app.reload_tokens().await
 }
 
 /// Inputs: key id. Outputs: the key's new token (the old one stops working immediately).
 async fn rotate_key(app: &App, id: String) -> Result<String, String> {
-    let token = config::rotate_key_token(&id).map_err(|e| e.to_string())?;
+    let token = off_worker(move || config::rotate_key_token(&id)).await?;
     app.reload_tokens().await?;
     Ok(token)
 }
@@ -446,9 +463,15 @@ async fn test_draft(app: &App, a: TestDraft) -> Result<String, String> {
 /// serves `engine.sock`.
 async fn own_store(app: &App, wait: std::time::Duration) -> bool {
     let dir = app.dir.clone();
-    let Ok(Some(lock)) = tokio::task::spawn_blocking(move || config::lock_store(&dir, wait)).await
-    else {
-        return false;
+    let lock = tokio::task::spawn_blocking(move || config::lock_store(&dir, wait)).await;
+    let lock = match lock.unwrap_or_else(|e| Err(std::io::Error::other(e))) {
+        Ok(lock) => lock,
+        Err(err) => {
+            if err.kind() != std::io::ErrorKind::TimedOut {
+                eprintln!("sumeru: can't lock the config store: {err}");
+            }
+            return false;
+        }
     };
     match config::load_config(&app.dir) {
         Ok(cfg) => *app.config.write().await = cfg,

@@ -139,6 +139,13 @@ impl ConfigError {
     }
 }
 
+impl From<ConfigError> for String {
+    /// Inputs: config error. Outputs: its message, so `?` works in `Result<_, String>` callers.
+    fn from(err: ConfigError) -> Self {
+        err.to_string()
+    }
+}
+
 /// Inputs: config directory path. Outputs: path to servers.json.
 pub fn config_file(dir: &Path) -> PathBuf {
     dir.join("servers.json")
@@ -190,29 +197,33 @@ pub fn save_config(dir: &Path, config: &AppConfig) -> Result<(), ConfigError> {
 }
 
 /// Inputs: config directory, longest wait. Outputs: the store lock (`engine.lock`, held until
-/// the file is dropped or the process exits), or None if another process holds it past `wait`.
+/// the file is dropped or the process exits); Err `TimedOut` if another process holds it past
+/// `wait`, other Errs if the lock file can't be opened or locked.
 /// Engines take it at startup and the CLI takes it to edit the store with no engine running.
-pub fn lock_store(dir: &Path, wait: std::time::Duration) -> Option<File> {
+pub fn lock_store(dir: &Path, wait: std::time::Duration) -> std::io::Result<File> {
     lock_file(dir, "engine.lock", wait)
 }
 
-/// Inputs: directory, lock file name, longest wait. Outputs: the held lock, or None on timeout.
-fn lock_file(dir: &Path, name: &str, wait: std::time::Duration) -> Option<File> {
-    fs::create_dir_all(dir).ok()?;
+/// Inputs: directory, lock file name, longest wait (blocks the thread, polling every 50 ms).
+/// Outputs: the held lock; Err `TimedOut` past `wait`, or the open/lock error.
+fn lock_file(dir: &Path, name: &str, wait: std::time::Duration) -> std::io::Result<File> {
+    fs::create_dir_all(dir)?;
     let file = File::options()
         .create(true)
         .truncate(false)
         .write(true)
-        .open(dir.join(name))
-        .ok()?;
+        .open(dir.join(name))?;
     let start = std::time::Instant::now();
-    while file.try_lock().is_err() {
+    while let Err(err) = file.try_lock() {
+        if let fs::TryLockError::Error(err) = err {
+            return Err(err);
+        }
         if start.elapsed() >= wait {
-            return None;
+            return Err(std::io::ErrorKind::TimedOut.into());
         }
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
-    Some(file)
+    Ok(file)
 }
 
 /// Inputs: none. Outputs: secrets kept in process memory instead of the OS keychain from now on
@@ -223,7 +234,7 @@ pub fn use_memory_secrets() {
         let _ = keyring::Entry::new(SERVICE, "init"); // installs the platform store, so ours wins
         keyring_core::set_default_store(keyring_core::mock::Store::new().expect("memory store"));
         MEMORY_SECRETS.store(true, std::sync::atomic::Ordering::SeqCst);
-        reload_secrets();
+        *VAULT.lock().unwrap_or_else(|e| e.into_inner()) = None; // drop real-keychain secrets
     });
 }
 
@@ -254,15 +265,25 @@ fn token_user(key_id: &str) -> String {
     }
 }
 
-/// Every secret, cached after the first keychain read (see `read_vault`).
+/// Every secret, cached after the first keychain read (see `load_vault`). Lock order: `vault.lock`
+/// (`lock_vault`) before this, so threads waiting on another process never hold it.
 static VAULT: std::sync::Mutex<Option<BTreeMap<String, String>>> = std::sync::Mutex::new(None);
 /// True once secrets live in process memory (`use_memory_secrets`): no cross-process lock needed.
 static MEMORY_SECRETS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Inputs: none. Outputs: unit; the next secret read reloads the vault, picking up writes made
-/// by other processes (the engine, `mcp-stdio`, the CLI). Called before each upstream connect.
-pub fn reload_secrets() {
-    *VAULT.lock().unwrap_or_else(|e| e.into_inner()) = None;
+/// Inputs: none. Outputs: unit once the vault is (re)read from the keychain, picking up writes
+/// made by other processes (the engine, `mcp-stdio`, the CLI). Err if the keychain or lock fails
+/// (the old cache stays). Blocks: called via `spawn_blocking` before upstream connects that read
+/// secrets. Cached readers don't wait for the keychain read (`vault.lock` keeps writers out);
+/// memory mode has no file lock, so there `VAULT` is held throughout.
+pub fn reload_secrets() -> Result<(), ConfigError> {
+    let lock = lock_vault()?;
+    let held = lock
+        .is_none()
+        .then(|| VAULT.lock().unwrap_or_else(|e| e.into_inner()));
+    let map = load_vault(SERVICE)?;
+    *held.unwrap_or_else(|| VAULT.lock().unwrap_or_else(|e| e.into_inner())) = Some(map);
+    Ok(())
 }
 
 /// Inputs: none. Outputs: a cross-process lock (`vault.lock` in the config dir) held while a
@@ -276,7 +297,7 @@ fn lock_vault() -> Result<Option<File>, ConfigError> {
     let dir = crate::sumeru_config_dir().map_err(ConfigError::msg)?;
     lock_file(&dir, "vault.lock", std::time::Duration::from_secs(600))
         .map(Some)
-        .ok_or_else(|| ConfigError::msg("couldn't lock the secret vault; retry"))
+        .map_err(|e| ConfigError::msg(format!("couldn't lock the secret vault ({e}); retry")))
 }
 
 /// Inputs: keychain service. Outputs: all secrets from its single `vault` item. The first run
@@ -311,11 +332,29 @@ fn load_vault(service: &str) -> Result<BTreeMap<String, String>, ConfigError> {
     Ok(map)
 }
 
-/// Inputs: keyring user id. Outputs: its non-empty secret, or None; Err only if the keychain fails.
+/// Inputs: keyring user id. Outputs: its non-empty secret, or None; Err only if the keychain fails
+/// (never read as "absent": callers would then delete or overwrite the real secret). A loaded
+/// cache answers at once; a cold one first waits for `vault.lock` without holding `VAULT`.
 fn vault_get(user: &str) -> Result<Option<String>, ConfigError> {
     let mut cache = VAULT.lock().unwrap_or_else(|e| e.into_inner());
+    let _lock = if cache.is_none() {
+        drop(cache);
+        let lock = lock_vault()?;
+        cache = VAULT.lock().unwrap_or_else(|e| e.into_inner());
+        lock
+    } else {
+        None
+    };
+    cached_get(&mut cache, user)
+}
+
+/// Inputs: the locked `VAULT` cache (loaded from the keychain when empty; the caller then holds
+/// `lock_vault`), keyring user id. Outputs: as `vault_get`.
+fn cached_get(
+    cache: &mut Option<BTreeMap<String, String>>,
+    user: &str,
+) -> Result<Option<String>, ConfigError> {
     if cache.is_none() {
-        let _lock = lock_vault()?;
         *cache = Some(load_vault(SERVICE)?);
     }
     Ok(cache
@@ -327,8 +366,8 @@ fn vault_get(user: &str) -> Result<Option<String>, ConfigError> {
 
 /// Inputs: edit applied to a fresh copy of every secret. Outputs: unit after one keychain write.
 fn edit_vault(edit: impl FnOnce(&mut BTreeMap<String, String>)) -> Result<(), ConfigError> {
-    let mut cache = VAULT.lock().unwrap_or_else(|e| e.into_inner());
     let _lock = lock_vault()?;
+    let mut cache = VAULT.lock().unwrap_or_else(|e| e.into_inner());
     let mut map = load_vault(SERVICE)?;
     let before = map.clone();
     edit(&mut map);
@@ -451,29 +490,24 @@ fn secret_keysets(server: &McpServer) -> (HashSet<String>, HashSet<String>, bool
     }
 }
 
-/// Inputs: mcp id and env key. Outputs: secret value if present.
-pub fn get_env_secret(mcp_id: &str, key: &str) -> Option<String> {
-    get_secret(&secret_user("env", mcp_id, key))
+/// Inputs: mcp id and env key. Outputs: secret value if present; Err if the keychain fails.
+pub fn get_env_secret(mcp_id: &str, key: &str) -> Result<Option<String>, ConfigError> {
+    vault_get(&secret_user("env", mcp_id, key))
 }
 
-/// Inputs: mcp id and header key. Outputs: secret value if present.
-pub fn get_header_secret(mcp_id: &str, key: &str) -> Option<String> {
-    get_secret(&secret_user("hdr", mcp_id, key))
+/// Inputs: mcp id and header key. Outputs: secret value if present; Err if the keychain fails.
+pub fn get_header_secret(mcp_id: &str, key: &str) -> Result<Option<String>, ConfigError> {
+    vault_get(&secret_user("hdr", mcp_id, key))
 }
 
-/// Inputs: mcp id. Outputs: optional bearer token for upstream HTTP.
-pub fn get_bearer_secret(mcp_id: &str) -> Option<String> {
+/// Inputs: mcp id. Outputs: optional bearer token for upstream HTTP; Err if the keychain fails.
+pub fn get_bearer_secret(mcp_id: &str) -> Result<Option<String>, ConfigError> {
     get_header_secret(mcp_id, "authorization_bearer")
 }
 
 /// Inputs: keyring user id and value. Outputs: unit after keychain write.
 fn set_secret(user: &str, value: &str) -> Result<(), ConfigError> {
     edit_vault(|m| drop(m.insert(user.into(), value.into())))
-}
-
-/// Inputs: keyring user id. Outputs: non-empty secret when present.
-fn get_secret(user: &str) -> Option<String> {
-    vault_get(user).ok().flatten()
 }
 
 /// Inputs: kind (`oauth`/`oauthhost`), owner, client id, optional secret. Outputs: unit after
@@ -506,14 +540,14 @@ pub fn store_oauth_client(
     store_client("oauth", mcp_id, client_id, client_secret)
 }
 
-/// Inputs: mcp id. Outputs: saved OAuth client id if present.
-pub fn get_oauth_client_id(mcp_id: &str) -> Option<String> {
-    get_secret(&secret_user("oauth", mcp_id, "client_id"))
+/// Inputs: mcp id. Outputs: saved OAuth client id if present; Err if the keychain fails.
+pub fn get_oauth_client_id(mcp_id: &str) -> Result<Option<String>, ConfigError> {
+    vault_get(&secret_user("oauth", mcp_id, "client_id"))
 }
 
-/// Inputs: mcp id. Outputs: saved OAuth client secret if present.
-pub fn get_oauth_client_secret(mcp_id: &str) -> Option<String> {
-    get_secret(&secret_user("oauth", mcp_id, "client_secret"))
+/// Inputs: mcp id. Outputs: saved OAuth client secret if present; Err if the keychain fails.
+pub fn get_oauth_client_secret(mcp_id: &str) -> Result<Option<String>, ConfigError> {
+    vault_get(&secret_user("oauth", mcp_id, "client_secret"))
 }
 
 /// Inputs: host, client id, optional secret. Outputs: unit after keychain write.
@@ -525,14 +559,14 @@ pub fn store_oauth_host_client(
     store_client("oauthhost", host, client_id, client_secret)
 }
 
-/// Inputs: host. Outputs: host-scoped OAuth client id if present.
-pub fn get_oauth_host_client_id(host: &str) -> Option<String> {
-    get_secret(&secret_user("oauthhost", host, "client_id"))
+/// Inputs: host. Outputs: host-scoped OAuth client id if present; Err if the keychain fails.
+pub fn get_oauth_host_client_id(host: &str) -> Result<Option<String>, ConfigError> {
+    vault_get(&secret_user("oauthhost", host, "client_id"))
 }
 
-/// Inputs: host. Outputs: host-scoped OAuth client secret if present.
-pub fn get_oauth_host_client_secret(host: &str) -> Option<String> {
-    get_secret(&secret_user("oauthhost", host, "client_secret"))
+/// Inputs: host. Outputs: host-scoped OAuth client secret if present; Err if the keychain fails.
+pub fn get_oauth_host_client_secret(host: &str) -> Result<Option<String>, ConfigError> {
+    vault_get(&secret_user("oauthhost", host, "client_secret"))
 }
 
 /// Inputs: mcp id and refresh token. Outputs: unit after keychain write.
@@ -543,14 +577,14 @@ pub fn store_oauth_refresh(mcp_id: &str, refresh_token: &str) -> Result<(), Conf
     )
 }
 
-/// Inputs: mcp id. Outputs: refresh token if present.
-pub fn get_oauth_refresh(mcp_id: &str) -> Option<String> {
-    get_secret(&secret_user("oauth", mcp_id, "refresh_token"))
+/// Inputs: mcp id. Outputs: refresh token if present; Err if the keychain fails.
+pub fn get_oauth_refresh(mcp_id: &str) -> Result<Option<String>, ConfigError> {
+    vault_get(&secret_user("oauth", mcp_id, "refresh_token"))
 }
 
-/// Inputs: mcp id. Outputs: true when access or refresh credentials exist.
-pub fn oauth_session_present(mcp_id: &str) -> bool {
-    get_bearer_secret(mcp_id).is_some() || get_oauth_refresh(mcp_id).is_some()
+/// Inputs: mcp id. Outputs: true when access or refresh credentials exist; Err if the keychain fails.
+pub fn oauth_session_present(mcp_id: &str) -> Result<bool, ConfigError> {
+    Ok(get_bearer_secret(mcp_id)?.is_some() || get_oauth_refresh(mcp_id)?.is_some())
 }
 
 /// Inputs: mcp id. Outputs: unit after deleting OAuth secrets for that MCP.
@@ -650,29 +684,26 @@ pub fn transport_fingerprint(server: &McpServer) -> String {
     serde_json::to_string(&server.transport).unwrap_or_default()
 }
 
-/// Inputs: error text. Outputs: redacted text with secret values fully masked.
+/// Inputs: error text. Outputs: text with each value after "bearer ", "authorization=" or
+/// "api_key=" (any case, up to whitespace or `"',;&`) masked as `***`.
 pub fn redact(text: &str) -> String {
-    let lower = text.to_ascii_lowercase();
-    let mut out = text.to_string();
-    let mut shift = 0isize;
-    for needle in ["bearer ", "authorization=", "api_key="] {
-        let mut search_from = 0usize;
-        while let Some(rel) = lower[search_from..].find(needle) {
-            let idx = search_from + rel;
-            let value_start = idx + needle.len();
-            let value_end = text[value_start..]
-                .find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | ',' | ';' | '&'))
-                .map(|i| value_start + i)
-                .unwrap_or(text.len());
-            let adj_start = (value_start as isize + shift) as usize;
-            let adj_end = (value_end as isize + shift) as usize;
-            let old_len = adj_end - adj_start;
-            out.replace_range(adj_start..adj_end, "***");
-            shift += 3 - old_len as isize;
-            search_from = value_end;
+    let lower = text.to_ascii_lowercase(); // ASCII-only change keeps byte offsets
+    let stop = |c: char| c.is_whitespace() || matches!(c, '"' | '\'' | ',' | ';' | '&');
+    let mut spans: Vec<(usize, usize)> = ["bearer ", "authorization=", "api_key="]
+        .iter()
+        .flat_map(|n| lower.match_indices(n).map(move |(i, _)| i + n.len()))
+        .map(|s| (s, text[s..].find(stop).map_or(text.len(), |i| s + i)))
+        .collect();
+    spans.sort_unstable();
+    let (mut out, mut pos) = (String::with_capacity(text.len()), 0);
+    for (start, end) in spans {
+        if start >= pos {
+            out += &text[pos..start];
+            out += "***";
         }
+        pos = pos.max(end);
     }
-    out
+    out + &text[pos..]
 }
 
 #[cfg(test)]
@@ -704,6 +735,34 @@ mod tests {
         let redacted = redact(&format!("Authorization: Bearer {token} and BEARER {token}"));
         assert!(!redacted.contains(token));
         assert!(redacted.to_ascii_lowercase().contains("bearer ***"));
+    }
+
+    #[test]
+    fn redacts_any_needle_order_overlap_and_unicode() {
+        let cases = [
+            (
+                "Authorization=ab Bearer XXXXXXXXXX",
+                "Authorization=*** Bearer ***",
+            ),
+            (
+                "api_key=k1&x=1 api_key=k2, bearer t1;bearer t2",
+                "api_key=***&x=1 api_key=***, bearer ***;bearer ***",
+            ),
+            (
+                "authorization=api_key=secret tail",
+                "authorization=*** tail",
+            ),
+            ("API_KEY=bearer zz", "API_KEY=*** ***"),
+            ("ends with bearer tok", "ends with bearer ***"),
+            (
+                "é→ Bearer sëcrét 日本 api_key=ключ",
+                "é→ Bearer *** 日本 api_key=***",
+            ),
+            ("nothing here", "nothing here"),
+        ];
+        for (input, want) in cases {
+            assert_eq!(redact(input), want, "input: {input}");
+        }
     }
 
     #[test]
@@ -798,9 +857,10 @@ mod tests {
     fn store_lock_is_exclusive() {
         let dir = tempfile::tempdir().unwrap();
         let held = lock_store(dir.path(), std::time::Duration::ZERO).unwrap();
-        assert!(lock_store(dir.path(), std::time::Duration::from_millis(100)).is_none());
+        let busy = lock_store(dir.path(), std::time::Duration::from_millis(100)).err();
+        assert_eq!(busy.map(|e| e.kind()), Some(std::io::ErrorKind::TimedOut));
         drop(held);
-        assert!(lock_store(dir.path(), std::time::Duration::ZERO).is_some());
+        assert!(lock_store(dir.path(), std::time::Duration::ZERO).is_ok());
     }
 
     #[test]
@@ -815,16 +875,43 @@ mod tests {
         assert!(legacy().get_password().is_err()); // the per-secret item is gone
         assert_eq!(load_vault(svc).unwrap(), moved); // later loads read the single vault item
         rotate_key_token("k").unwrap();
-        reload_secrets(); // another process's view: re-read from the store
+        reload_secrets().unwrap(); // another process's view: re-read from the store
         assert!(ensure_key_token("k").unwrap() == ensure_key_token("k").unwrap());
         let secrets = SecretMap {
             bearer: Some("b".into()),
             ..Default::default()
         };
         store_secrets("mem-test", &secrets).unwrap();
-        assert_eq!(get_bearer_secret("mem-test").as_deref(), Some("b"));
+        assert_eq!(get_bearer_secret("mem-test").unwrap().as_deref(), Some("b"));
         delete_secrets("mem-test", &[], &[], true).unwrap();
-        assert!(get_bearer_secret("mem-test").is_none());
+        assert!(get_bearer_secret("mem-test").unwrap().is_none());
+    }
+
+    #[test]
+    fn failed_vault_read_is_an_error_not_a_missing_secret() {
+        use_memory_secrets();
+        let bearer = SecretMap {
+            bearer: Some("keep".into()),
+            ..Default::default()
+        };
+        store_secrets("read-err", &bearer).unwrap();
+        {
+            // Hold the cache lock so no parallel test consumes the injected error.
+            let mut cache = VAULT.lock().unwrap_or_else(|e| e.into_inner());
+            *cache = None;
+            let vault = keyring_core::Entry::new(SERVICE, VAULT_USER).unwrap();
+            let mock: &keyring_core::mock::Cred = vault.as_any().downcast_ref().unwrap();
+            mock.set_error(keyring_core::Error::Invalid(
+                "locked".into(),
+                "denied".into(),
+            ));
+            let user = secret_user("hdr", "read-err", "authorization_bearer");
+            assert!(cached_get(&mut cache, &user).is_err());
+        }
+        assert_eq!(
+            get_bearer_secret("read-err").unwrap().as_deref(),
+            Some("keep")
+        );
     }
 
     #[test]

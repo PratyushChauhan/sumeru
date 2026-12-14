@@ -680,13 +680,7 @@ mod tests {
         )
         .await;
         assert_eq!(initialize.0, StatusCode::OK);
-        assert_eq!(
-            initialize
-                .1
-                .get(header::CONTENT_TYPE)
-                .and_then(|v| v.to_str().ok()),
-            Some("application/json")
-        );
+        assert_eq!(initialize.1[header::CONTENT_TYPE], "application/json");
 
         let initialized =
             post_rpc(&router, TEST_TOKEN, None, None, "notifications/initialized", None).await;
@@ -699,12 +693,7 @@ mod tests {
         let list = post_rpc(&router, TEST_TOKEN, None, Some(2), "tools/list", None).await;
         assert_eq!(list.0, StatusCode::OK);
         assert!(started.elapsed() < std::time::Duration::from_secs(2));
-        assert_eq!(
-            list.1
-                .get(header::CONTENT_TYPE)
-                .and_then(|v| v.to_str().ok()),
-            Some("application/json")
-        );
+        assert_eq!(list.1[header::CONTENT_TYPE], "application/json");
         let names: Vec<_> = list.2["result"]["tools"]
             .as_array()
             .unwrap()

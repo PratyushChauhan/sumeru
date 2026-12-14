@@ -36,7 +36,7 @@ All three are scoped by the request's API key: MCPs outside it are not listed an
 
 ## Lifecycle
 
-- Upstream clients connect lazily on first `list_mcp_tools` / `execute_mcp_tool`
+- Upstream clients connect lazily on first `list_mcp_tools` / `execute_mcp_tool`; an upstream that doesn't finish `initialize` within 30s fails with `<name> did not finish connecting within 30s`
 - Connections are reused until Sumeru quits, the MCP is edited/deleted, or the transport closes
 - Tool execution is never auto-retried after an ambiguous failure
 
@@ -44,6 +44,7 @@ All three are scoped by the request's API key: MCPs outside it are not listed an
 
 - Config: app config dir `/sumeru/servers.json`
 - Secrets: one OS keychain item, `sumeru` / `vault`, a JSON map (Default key token: `endpoint-token`; other keys: `key:<id>`)
+- A failed keychain read (denied prompt, lock timeout) fails the action; it is never treated as a missing secret, so saving an MCP can't delete its stored token
 - Funnel binds only to `127.0.0.1`
 - Stdio commands are argv-based (no shell strings)
 - Upstream tool metadata/output is untrusted data

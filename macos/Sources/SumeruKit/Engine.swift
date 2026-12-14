@@ -31,6 +31,7 @@ public actor EngineProcess: Engine {
     private let executable: URL
     private var process: Process?
     private var input: FileHandle?
+    private var output: FileHandle?
     private var buffer = Data()
     private var nextID = 1
     private var pending: [Int: CheckedContinuation<Data, Error>] = [:]
@@ -56,6 +57,8 @@ public actor EngineProcess: Engine {
     /// Inputs: none. Outputs: a running engine child (relaunched if it exited).
     private func start() throws {
         if process?.isRunning == true { return }
+        failAll("Sumeru engine stopped") // calls left by an engine whose exit isn't handled yet
+        buffer = Data() // drop a partial line from the dead engine
         let p = Process()
         p.executableURL = executable
         p.arguments = ["engine"]
@@ -64,12 +67,18 @@ public actor EngineProcess: Engine {
         p.standardOutput = stdout
         stdout.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let data = handle.availableData
+            // Empty = EOF (engine gone): unhook, or the handler refires forever at 100% CPU.
+            if data.isEmpty { handle.readabilityHandler = nil; return }
             Task { await self?.receive(data) }
         }
-        p.terminationHandler = { [weak self] _ in Task { await self?.failAll("Sumeru engine stopped") } }
+        p.terminationHandler = { [weak self] dead in
+            let pid = dead.processIdentifier // not its address: a freed Process's can be reused
+            Task { await self?.ended(pid) }
+        }
         try p.run()
         process = p
         input = stdin.fileHandleForWriting
+        output = stdout.fileHandleForReading
     }
 
     /// Inputs: stdout bytes. Outputs: completed calls for every full reply line.
@@ -91,6 +100,15 @@ public actor EngineProcess: Engine {
             }
         }
     }
+
+    /// Inputs: pid of the exited engine. Outputs: its waiting calls failed, unless `start()`
+    /// already replaced it (a stale exit must not fail calls sent to the new engine).
+    private func ended(_ pid: Int32) {
+        if process?.processIdentifier == pid { failAll("Sumeru engine stopped") }
+    }
+
+    /// Whether stdout is still being read: nil before launch, false once EOF unhooked the handler.
+    var isReading: Bool? { output.map { $0.readabilityHandler != nil } }
 
     /// Inputs: reason. Outputs: every waiting call failed (the engine exited).
     private func failAll(_ reason: String) {

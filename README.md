@@ -36,11 +36,11 @@ npm install
 npm run build:macos   # macOS: dist-macos/Sumeru.app + universal DMG
 npm run test:macos    # Swift tests
 npm run tauri dev     # Linux UI (or the Tauri UI on any desktop)
-npm test              # JS tests; Rust: cargo test --lib (in src-tauri)
+npm test              # JS tests; Rust (in src-tauri): cargo test && cargo clippy --all-targets -- -D warnings
 ```
 
 CI:
-- PRs / manual: `.github/workflows/build.yml` uploads installers as workflow artifacts
+- PRs / manual: `.github/workflows/build.yml` runs `npm test`, `cargo test` and `cargo clippy --all-targets -- -D warnings` (zero warnings) on macOS and Linux, then uploads installers as workflow artifacts
 - Push to `main`: `.github/workflows/release.yml` builds the native macOS app (`scripts/build-macos-app.sh`: SwiftUI shell in `macos/` + headless Rust engine, one ad-hoc signed universal DMG) and the Linux Tauri app, and publishes them to a [GitHub Release](https://github.com/PratyushChauhan/sumeru/releases) tagged `v__VERSION__` from `tauri.conf.json` (currently `v0.4.5`). Re-pushes with the same version update that release’s assets. Releases also include portable CLI binaries (`sumeru-v*-linux-x64`, `darwin-arm64`, `darwin-x64`) plus `.sha256` checksums. The workflow also publishes the [`sumeru-mcp`](packages/cli) npm package through npm trusted publishing (GitHub OIDC, no token secret), skipping versions already on npm.
 - Bump release version in all package files: `npm run version:bump -- patch` (or `minor` / `major` / `0.2.12`)
 

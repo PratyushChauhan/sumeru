@@ -114,18 +114,21 @@ struct SlackAuthedUser {
     refresh_token: Option<String>,
 }
 
+/// One-shot sender for the OAuth callback's `(code, state)` or an error message.
+type CallbackTx = oneshot::Sender<Result<(String, String), String>>;
+
 #[derive(Clone)]
 struct CallbackState {
     expected_state: String,
-    tx: Arc<std::sync::Mutex<Option<oneshot::Sender<Result<(String, String), String>>>>>,
+    tx: Arc<std::sync::Mutex<Option<CallbackTx>>>,
 }
 
-/// Inputs: MCP URL and optional mcp id for saved client lookup. Outputs: OAuth probe result.
+/// Inputs: MCP URL and optional mcp id for saved client lookup. Outputs: OAuth probe result;
+/// Err if discovery or the keychain fails.
 pub async fn probe(url: &str, mcp_id: Option<&str>) -> Result<AuthProbe, String> {
     config::validate_http_url(url).map_err(|e| e.to_string())?;
-    let connected = mcp_id
-        .filter(|id| !id.is_empty())
-        .is_some_and(config::oauth_session_present);
+    let mcp_id = mcp_id.filter(|id| !id.is_empty());
+    let connected = mcp_id.map(config::oauth_session_present).transpose()? == Some(true);
     let Some((resource, as_meta)) = discover(url).await? else {
         return Ok(AuthProbe {
             oauth: false,
@@ -141,10 +144,11 @@ pub async fn probe(url: &str, mcp_id: Option<&str>) -> Result<AuthProbe, String>
     let label = sign_in_label(url, resource.resource_name.as_deref());
     let supports_dcr = as_meta.registration_endpoint.is_some();
     let has_saved = mcp_id
-        .filter(|id| !id.is_empty())
-        .and_then(|id| config::get_oauth_client_id(id))
+        .map(config::get_oauth_client_id)
+        .transpose()?
+        .flatten()
         .is_some()
-        || host_client_id(url).is_some();
+        || host_client_id(url)?.is_some();
     Ok(AuthProbe {
         oauth: true,
         label,
@@ -181,38 +185,14 @@ pub async fn authorize(
     let (resource, as_meta) = discover(url)
         .await?
         .ok_or_else(|| "this MCP does not advertise OAuth".to_string())?;
-    if !as_meta.code_challenge_methods_supported.is_empty()
-        && !as_meta
-            .code_challenge_methods_supported
-            .iter()
-            .any(|m| m.eq_ignore_ascii_case("S256"))
-    {
-        return Err("authorization server does not support PKCE S256".into());
-    }
-
+    ensure_pkce_s256(&as_meta)?;
     let scopes = if resource.scopes_supported.is_empty() {
         as_meta.scopes_supported.clone()
     } else {
         resource.scopes_supported.clone()
     };
-
-    let client_id = client_id.filter(|s| !s.trim().is_empty());
-    let byo_client = client_id.is_some();
-    let (client_id, client_secret) = resolve_client(
-        url,
-        mcp_id,
-        &as_meta,
-        client_id,
-        client_secret.filter(|s| !s.trim().is_empty()),
-    )
-    .await?;
-    if client_secret_required(
-        &as_meta.token_endpoint_auth_methods_supported,
-        as_meta.registration_endpoint.is_some() && !byo_client,
-    ) && client_secret.as_ref().is_none_or(|s| s.is_empty())
-    {
-        return Err("this MCP requires an OAuth client secret".into());
-    }
+    let (client_id, client_secret) =
+        checked_client(url, mcp_id, &as_meta, client_id, client_secret).await?;
 
     let verifier = pkce_verifier();
     let challenge = pkce_challenge(&verifier);
@@ -226,38 +206,7 @@ pub async fn authorize(
         url,
         fresh_login,
     )?;
-
-    let (tx, rx) = oneshot::channel();
-    let cb_state = CallbackState {
-        expected_state: state.clone(),
-        tx: Arc::new(std::sync::Mutex::new(Some(tx))),
-    };
-    let listener = tokio::net::TcpListener::bind(BIND_ADDR)
-        .await
-        .map_err(|e| format!("oauth callback bind failed: {e}"))?;
-    let app = Router::new()
-        .route("/oauth/callback", get(oauth_callback))
-        .with_state(cb_state);
-    let server = axum::serve(listener, app);
-    let _abort = AbortOnDrop(Some(tokio::spawn(async move {
-        let _ = server.await;
-    })));
-
-    let shown = SIGN_IN_URL.try_with(|tx| tx.send(auth_url.clone()).is_ok()) == Ok(true);
-    if open_browser || !shown {
-        if let (Err(e), false) = (open::that(&auth_url), shown) {
-            return Err(format!("failed to open browser: {e}"));
-        }
-    }
-
-    let callback = tokio::time::timeout(CALLBACK_TIMEOUT, rx).await;
-    drop(_abort);
-    let (code, returned_state) = callback
-        .map_err(|_| "sign-in timed out".to_string())?
-        .map_err(|_| "sign-in cancelled".to_string())??;
-    if returned_state != state {
-        return Err("oauth state mismatch".into());
-    }
+    let code = wait_for_code(&auth_url, &state, open_browser).await?;
 
     let tokens = exchange_code(
         &as_meta.token_endpoint,
@@ -268,16 +217,104 @@ pub async fn authorize(
         url,
     )
     .await?;
+    persist_client(url, mcp_id, &client_id, client_secret.as_deref())?;
+    save_tokens(mcp_id, tokens)
+}
 
-    config::store_oauth_client(mcp_id, &client_id, client_secret.as_deref())
-        .map_err(|e| e.to_string())?;
+/// Inputs: authorization server metadata. Outputs: Ok unless it lists PKCE methods without S256.
+fn ensure_pkce_s256(as_meta: &AuthServerMeta) -> Result<(), String> {
+    let methods = &as_meta.code_challenge_methods_supported;
+    if !methods.is_empty() && !methods.iter().any(|m| m.eq_ignore_ascii_case("S256")) {
+        return Err("authorization server does not support PKCE S256".into());
+    }
+    Ok(())
+}
+
+/// Inputs: MCP URL, mcp id, AS metadata, optional caller-supplied client id/secret (blank = none).
+/// Outputs: (client id, secret) to sign in with; Err if resolving fails or a required secret is
+/// missing.
+async fn checked_client(
+    url: &str,
+    mcp_id: &str,
+    as_meta: &AuthServerMeta,
+    client_id: Option<String>,
+    client_secret: Option<String>,
+) -> Result<(String, Option<String>), String> {
+    let client_id = client_id.filter(|s| !s.trim().is_empty());
+    let byo_client = client_id.is_some();
+    let (client_id, client_secret) = resolve_client(
+        url,
+        mcp_id,
+        as_meta,
+        client_id,
+        client_secret.filter(|s| !s.trim().is_empty()),
+    )
+    .await?;
+    if client_secret_required(
+        &as_meta.token_endpoint_auth_methods_supported,
+        as_meta.registration_endpoint.is_some() && !byo_client,
+    ) && client_secret.as_ref().is_none_or(|s| s.is_empty())
+    {
+        return Err("this MCP requires an OAuth client secret".into());
+    }
+    Ok((client_id, client_secret))
+}
+
+/// Inputs: provider authorize URL, expected state, open_browser (see `authorize`). Outputs: the
+/// authorization code from the local callback; Err on bind/browser failure, timeout, cancel or a
+/// state mismatch. The callback server stops when this returns.
+async fn wait_for_code(auth_url: &str, state: &str, open_browser: bool) -> Result<String, String> {
+    let (tx, rx) = oneshot::channel();
+    let cb_state = CallbackState {
+        expected_state: state.to_string(),
+        tx: Arc::new(std::sync::Mutex::new(Some(tx))),
+    };
+    let listener = tokio::net::TcpListener::bind(BIND_ADDR)
+        .await
+        .map_err(|e| format!("oauth callback bind failed: {e}"))?;
+    let app = Router::new()
+        .route("/oauth/callback", get(oauth_callback))
+        .with_state(cb_state);
+    let server = axum::serve(listener, app);
+    let _abort = AbortOnDrop(Some(tokio::spawn(async move {
+        // The server only ends on abort; an I/O error just means no callback arrives (timeout).
+        let _ = server.await;
+    })));
+
+    let shown = SIGN_IN_URL.try_with(|tx| tx.send(auth_url.to_string()).is_ok()) == Ok(true);
+    if open_browser || !shown {
+        if let (Err(e), false) = (open::that(auth_url), shown) {
+            return Err(format!("failed to open browser: {e}"));
+        }
+    }
+
+    let (code, returned_state) = tokio::time::timeout(CALLBACK_TIMEOUT, rx)
+        .await
+        .map_err(|_| "sign-in timed out".to_string())?
+        .map_err(|_| "sign-in cancelled".to_string())??;
+    if returned_state != state {
+        return Err("oauth state mismatch".into());
+    }
+    Ok(code)
+}
+
+/// Inputs: MCP URL, mcp id, client id and secret. Outputs: Ok after saving the client for this MCP
+/// (and, best effort, for its host so other MCPs there can reuse it).
+fn persist_client(
+    url: &str,
+    mcp_id: &str,
+    client_id: &str,
+    client_secret: Option<&str>,
+) -> Result<(), String> {
+    config::store_oauth_client(mcp_id, client_id, client_secret).map_err(|e| e.to_string())?;
     if let Some(host) = Url::parse(url)
         .ok()
         .and_then(|u| u.host_str().map(str::to_string))
     {
-        let _ = config::store_oauth_host_client(&host, &client_id, client_secret.as_deref());
+        // Host reuse is a convenience; the per-MCP client above is what sign-in depends on.
+        let _ = config::store_oauth_host_client(&host, client_id, client_secret);
     }
-    save_tokens(mcp_id, tokens)
+    Ok(())
 }
 
 /// Inputs: mcp id, issued tokens. Outputs: Ok after storing the access token as the bearer and
@@ -295,11 +332,12 @@ fn save_tokens(mcp_id: &str, tokens: IssuedTokens) -> Result<(), String> {
 }
 
 /// Inputs: MCP URL and id. Outputs: Ok(true) after trading the saved refresh token for a new
-/// access token (stored as the bearer), Ok(false) when no refresh token or client is saved.
+/// access token (stored as the bearer), Ok(false) when no refresh token or client is saved;
+/// Err if the keychain or the token request fails.
 pub async fn refresh(url: &str, mcp_id: &str) -> Result<bool, String> {
     let (Some(refresh), Some(client_id)) = (
-        config::get_oauth_refresh(mcp_id),
-        config::get_oauth_client_id(mcp_id),
+        config::get_oauth_refresh(mcp_id)?,
+        config::get_oauth_client_id(mcp_id)?,
     ) else {
         return Ok(false);
     };
@@ -312,7 +350,7 @@ pub async fn refresh(url: &str, mcp_id: &str) -> Result<bool, String> {
         ("client_id", client_id),
         ("resource", url.to_string()),
     ]);
-    if let Some(secret) = config::get_oauth_client_secret(mcp_id) {
+    if let Some(secret) = config::get_oauth_client_secret(mcp_id)? {
         form.insert("client_secret", secret);
     }
     save_tokens(mcp_id, token_request(&as_meta.token_endpoint, &form).await?)?;
@@ -425,16 +463,15 @@ fn secret_for_client_id(
     saved_secret: Option<String>,
 ) -> Option<String> {
     client_secret.or_else(|| {
-        saved_id
-            .filter(|saved| saved == id)
-            .and_then(|_| saved_secret)
+        saved_id.filter(|saved| saved == id).and(saved_secret)
     })
 }
 
 /// Resolve OAuth client credentials for an MCP.
 ///
 /// Inputs: MCP URL, id, AS metadata, optional credentials.
-/// Outputs: client id and optional secret (BYO, saved, host-scoped, or DCR).
+/// Outputs: client id and optional secret (BYO, saved, host-scoped, or DCR); Err if the keychain
+/// or registration fails.
 async fn resolve_client(
     url: &str,
     mcp_id: &str,
@@ -446,26 +483,28 @@ async fn resolve_client(
         let secret = secret_for_client_id(
             &id,
             client_secret,
-            config::get_oauth_client_id(mcp_id),
-            config::get_oauth_client_secret(mcp_id),
+            config::get_oauth_client_id(mcp_id)?,
+            config::get_oauth_client_secret(mcp_id)?,
         );
         return Ok((id, secret));
     }
-    if let Some(id) = config::get_oauth_client_id(mcp_id) {
-        return Ok((
-            id,
-            client_secret.or_else(|| config::get_oauth_client_secret(mcp_id)),
-        ));
+    if let Some(id) = config::get_oauth_client_id(mcp_id)? {
+        let secret = match client_secret {
+            Some(s) => Some(s),
+            None => config::get_oauth_client_secret(mcp_id)?,
+        };
+        return Ok((id, secret));
     }
-    if let Some(id) = host_client_id(url) {
+    if let Some(id) = host_client_id(url)? {
         let host = Url::parse(url)
             .ok()
             .and_then(|u| u.host_str().map(str::to_string))
             .unwrap_or_default();
-        return Ok((
-            id,
-            client_secret.or_else(|| config::get_oauth_host_client_secret(&host)),
-        ));
+        let secret = match client_secret {
+            Some(s) => Some(s),
+            None => config::get_oauth_host_client_secret(&host)?,
+        };
+        return Ok((id, secret));
     }
     if let Some(reg) = &as_meta.registration_endpoint {
         return register_client(reg).await;
@@ -476,10 +515,16 @@ async fn resolve_client(
         .into())
 }
 
-/// Inputs: MCP URL. Outputs: host-scoped OAuth client id when previously saved.
-fn host_client_id(url: &str) -> Option<String> {
-    let host = Url::parse(url).ok()?.host_str()?.to_string();
-    config::get_oauth_host_client_id(&host)
+/// Inputs: MCP URL. Outputs: host-scoped OAuth client id when previously saved; Err if the
+/// keychain fails (an unparsable URL or one without a host has none).
+fn host_client_id(url: &str) -> Result<Option<String>, String> {
+    let host = Url::parse(url)
+        .ok()
+        .and_then(|u| u.host_str().map(str::to_string));
+    Ok(host
+        .map(|h| config::get_oauth_host_client_id(&h))
+        .transpose()?
+        .flatten())
 }
 
 /// Inputs: DCR registration endpoint. Outputs: new client id and optional secret.
