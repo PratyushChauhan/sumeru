@@ -3,15 +3,18 @@
 // project. `scripts/build-macos-app.sh` bundles it with the headless Rust engine into Sumeru.app.
 import PackageDescription
 
+/// Every target treats compiler warnings as errors (safety rule 10 in AGENTS.md).
+let strict: [SwiftSetting] = [.unsafeFlags(["-warnings-as-errors"])]
+
 let package = Package(
     name: "Sumeru",
     platforms: [.macOS(.v14)],
     targets: [
         // Engine client, JSON models, agent recipes, draft parsing: no UI, fully unit-tested.
-        .target(name: "SumeruKit"),
+        .target(name: "SumeruKit", swiftSettings: strict),
         // SwiftUI views + app state.
-        .target(name: "SumeruUI", dependencies: ["SumeruKit"]),
-        .executableTarget(name: "Sumeru", dependencies: ["SumeruUI"]),
-        .testTarget(name: "SumeruKitTests", dependencies: ["SumeruKit"]),
+        .target(name: "SumeruUI", dependencies: ["SumeruKit"], swiftSettings: strict),
+        .executableTarget(name: "Sumeru", dependencies: ["SumeruUI"], swiftSettings: strict),
+        .testTarget(name: "SumeruKitTests", dependencies: ["SumeruKit"], swiftSettings: strict),
     ]
 )

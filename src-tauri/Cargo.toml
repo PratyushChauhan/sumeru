@@ -56,6 +56,7 @@ open = "5.4.0"
 
 # Safety rules in AGENTS.md (rule 10: CI runs clippy with -D warnings). Limits in clippy.toml.
 [lints.rust]
+warnings = "deny" # -Werror: every rustc and clippy warning fails the build
 unsafe_code = "forbid"
 
 [lints.clippy]
