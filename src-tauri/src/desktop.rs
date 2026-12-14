@@ -66,16 +66,16 @@ fn silence_ayatana_deprecation() {
 /// Inputs: app handle. Outputs: main window shown and focused when present.
 fn show_main(app: &tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
-        let _ = window.unminimize();
-        let _ = window.show();
-        let _ = window.set_focus();
+        crate::log_err("can't unminimize", window.unminimize());
+        crate::log_err("can't show the window", window.show());
+        crate::log_err("can't focus the window", window.set_focus());
     }
 }
 
 /// Inputs: none. Outputs: runs the Tauri desktop app (tray, autostart, gateway).
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
             Some(vec!["--hidden"]),
@@ -87,9 +87,14 @@ pub fn run() {
             set_autostart,
             open_docs
         ])
-        .build(tauri::generate_context!())
-        .expect("error while building tauri application")
-        .run(on_run_event);
+        .build(tauri::generate_context!());
+    match app {
+        Ok(app) => app.run(on_run_event),
+        Err(err) => {
+            eprintln!("sumeru: can't start the desktop app: {err}");
+            std::process::exit(1);
+        }
+    }
 }
 
 /// Inputs: app being set up. Outputs: Ok after app state is managed, the gateway autostart is
@@ -108,7 +113,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     build_tray(app)?;
     if std::env::args().any(|a| a == "--hidden") {
         if let Some(window) = app.get_webview_window("main") {
-            let _ = window.hide(); // best effort: a window that fails to hide just stays visible
+            crate::log_err("can't hide the window", window.hide());
         }
     }
     Ok(())
@@ -155,7 +160,7 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: tauri::RunEvent) {
         } if label == "main" => {
             api.prevent_close();
             if let Some(window) = app_handle.get_webview_window("main") {
-                let _ = window.hide(); // best effort: close stays prevented either way
+                crate::log_err("can't hide the window", window.hide());
             }
         }
         tauri::RunEvent::ExitRequested { api, .. } => {
@@ -173,8 +178,10 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: tauri::RunEvent) {
             let handle = app_handle.clone();
             tauri::async_runtime::spawn(async move {
                 if let Some(state) = handle.try_state::<State>() {
-                    // Exiting anyway: a stop error has nowhere to be shown.
-                    let _ = gateway::stop(state.0.clone()).await;
+                    crate::log_err(
+                        "can't stop the gateway",
+                        gateway::stop(state.0.clone()).await,
+                    );
                 }
                 handle.exit(0);
             });

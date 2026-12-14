@@ -231,12 +231,12 @@ fn run_in(dir: &Path, args: &[String]) -> Result<(Value, String), String> {
     if a.flag("help") {
         return Ok((json!({ "usage": USAGE }), USAGE.into()));
     }
-    let mut client = None;
+    let mut client: Option<Client> = None;
     exec(&a, &mut |method, params| {
-        if client.is_none() {
-            client = Some(Client::open(dir)?);
+        if let Some(client) = client.as_mut() {
+            return client.call(method, params);
         }
-        client.as_mut().expect("opened").call(method, params)
+        client.insert(Client::open(dir)?).call(method, params)
     })
 }
 

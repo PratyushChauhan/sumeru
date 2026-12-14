@@ -497,7 +497,7 @@ pub async fn autostart_gateway(app: App) {
         tokio::spawn(async move {
             let _edits = edits;
             if own_store(&app, std::time::Duration::MAX).await {
-                let _ = app.reload_tokens().await;
+                crate::log_err("can't reload key tokens", app.reload_tokens().await);
             }
         });
     }
@@ -513,16 +513,23 @@ pub async fn autostart_gateway(app: App) {
 /// Inputs: app state (this process holds the store lock). Outputs: sets the config dir to 0700 and answers CLI connections on `engine.sock` (0600; only peers whose uid
 /// owns the config dir) until the process exits.
 #[cfg(unix)]
+#[expect(clippy::infinite_loop, reason = "serves until the process exits")]
 pub async fn serve_socket(app: App) {
     use std::os::unix::fs::{MetadataExt, PermissionsExt};
     let path = app.dir.join(SOCKET);
-    let _ = std::fs::set_permissions(&app.dir, std::fs::Permissions::from_mode(0o700));
-    let _ = std::fs::remove_file(&path); // stale from a crash; we own the lock, so no live engine
+    let private = std::fs::set_permissions(&app.dir, std::fs::Permissions::from_mode(0o700));
+    crate::log_err("can't restrict the config dir", private);
+    #[expect(
+        clippy::let_underscore_must_use,
+        reason = "a stale socket is usually not there"
+    )]
+    let _ = std::fs::remove_file(&path);
     let listener = match tokio::net::UnixListener::bind(&path) {
         Ok(listener) => listener,
         Err(err) => return eprintln!("sumeru: CLI socket failed: {err}"),
     };
-    let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+    let private = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+    crate::log_err("can't restrict the CLI socket", private);
     let owner = std::fs::metadata(&app.dir).map(|m| m.uid()).ok();
     loop {
         match listener.accept().await {
@@ -558,6 +565,7 @@ async fn serve_conn(app: App, stream: tokio::net::UnixStream) {
                 Ok(None) | Err(_) = lines.next_line(), if sign_in => return,
                 Some(url) = rx.recv() => {
                     let event = json!({ "sign_in_url": url }).to_string() + "\n";
+                    #[expect(clippy::let_underscore_must_use, reason = "the CLI may have quit")]
                     let _ = write.write_all(event.as_bytes()).await;
                 }
             }
@@ -602,11 +610,18 @@ pub async fn serve_engine(app: App) {
         tokio::spawn(async move {
             let reply = handle_line(&app, &line).await + "\n";
             let mut out = out.lock().await;
-            let _ = out.write_all(reply.as_bytes()).await;
-            let _ = out.flush().await;
+            #[expect(
+                clippy::let_underscore_must_use,
+                reason = "stdout fails only if the app quit"
+            )]
+            let _ = async {
+                out.write_all(reply.as_bytes()).await?;
+                out.flush().await
+            }
+            .await;
         });
     }
-    let _ = gateway::stop(app).await;
+    crate::log_err("can't stop the gateway", gateway::stop(app).await);
 }
 
 #[cfg(test)]

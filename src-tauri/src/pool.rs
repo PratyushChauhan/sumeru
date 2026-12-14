@@ -55,10 +55,8 @@ impl ClientPool {
         };
         if let Some(slot) = slot {
             if let Some(mut cached) = slot.lock().await.take() {
-                let _ = cached
-                    .running
-                    .close_with_timeout(Duration::from_secs(2))
-                    .await;
+                let closed = cached.running.close_with_timeout(CLOSE_TIMEOUT).await;
+                crate::log_err("can't close an upstream", closed);
             }
         }
     }
@@ -71,10 +69,8 @@ impl ClientPool {
         };
         for (_, slot) in slots {
             if let Some(mut cached) = slot.lock().await.take() {
-                let _ = cached
-                    .running
-                    .close_with_timeout(Duration::from_secs(2))
-                    .await;
+                let closed = cached.running.close_with_timeout(CLOSE_TIMEOUT).await;
+                crate::log_err("can't close an upstream", closed);
             }
         }
     }
@@ -94,7 +90,8 @@ impl ClientPool {
         }
         if let Some(mut old) = guard.take() {
             drop(guard);
-            let _ = old.running.close_with_timeout(Duration::from_secs(2)).await;
+            let closed = old.running.close_with_timeout(CLOSE_TIMEOUT).await;
+            crate::log_err("can't close an upstream", closed);
             guard = slot.lock().await;
             if let Some(cached) = guard.as_ref() {
                 if cached.fingerprint == fp && !cached.peer.is_transport_closed() {
@@ -185,6 +182,9 @@ async fn refresh_bearer(server: &McpServer) -> Result<bool, ConfigError> {
         ))
     })
 }
+
+/// How long closing an upstream may take before it is dropped anyway.
+const CLOSE_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// Upper bound on spawning/dialing an upstream and finishing the MCP initialize handshake, so a
 /// silent server cannot hold its pool slot (and with it invalidate/clear/stop) forever.

@@ -186,12 +186,19 @@ pub fn save_config(dir: &Path, config: &AppConfig) -> Result<(), ConfigError> {
         file.sync_all()?;
     }
     replace_file(&tmp, &path).inspect_err(|_| {
+        #[expect(
+            clippy::let_underscore_must_use,
+            reason = "cleanup; the replace error is returned"
+        )]
         let _ = fs::remove_file(&tmp);
     })?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let _ = fs::set_permissions(&path, fs::Permissions::from_mode(0o600));
+        crate::log_err(
+            "can't restrict servers.json",
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o600)),
+        );
     }
     Ok(())
 }
@@ -231,7 +238,15 @@ fn lock_file(dir: &Path, name: &str, wait: std::time::Duration) -> std::io::Resu
 pub fn use_memory_secrets() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
-        let _ = keyring::Entry::new(SERVICE, "init"); // installs the platform store, so ours wins
+        #[expect(
+            clippy::let_underscore_must_use,
+            reason = "run only to install the OS store first"
+        )]
+        let _ = keyring::Entry::new(SERVICE, "init");
+        #[expect(
+            clippy::expect_used,
+            reason = "the mock store's constructor never fails"
+        )]
         keyring_core::set_default_store(keyring_core::mock::Store::new().expect("memory store"));
         MEMORY_SECRETS.store(true, std::sync::atomic::Ordering::SeqCst);
         *VAULT.lock().unwrap_or_else(|e| e.into_inner()) = None; // drop real-keychain secrets

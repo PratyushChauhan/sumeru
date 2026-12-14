@@ -27,3 +27,5 @@ Adapted from Holzmann's [Power of 10](https://spinroot.com/gerard/pdf/P10.pdf) (
 8. Keep `#[cfg]`/`#if` to platform splits; keep macros simple.
 9. No `unsafe` or raw pointers; avoid indirection that hides control flow (`Box<dyn Fn>`, dispatch by string).
 10. Zero warnings: clippy, the Swift compiler and svelte-check must pass clean.
+
+In Rust, clippy lints in `src-tauri/Cargo.toml` (limits in `clippy.toml`) enforce rules 4, 7 and 9 (and rule 2 for `loop`s with no exit), and CI fails on any warning. Mark a justified exception with `#[expect(lint, reason = "...")]` at the line it applies to, and use `log_err` for best-effort calls whose failure should still be visible.

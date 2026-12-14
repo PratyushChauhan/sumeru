@@ -471,11 +471,12 @@ pub async fn start(app: Arc<AppInner>) -> Result<(), String> {
     };
     let shutdown = ct.clone();
     let task = tokio::spawn(async move {
-        let _ = axum::serve(listener, router)
+        let served = axum::serve(listener, router)
             .with_graceful_shutdown(async move {
                 shutdown.cancelled().await;
             })
             .await;
+        crate::log_err("gateway stopped", served);
     });
 
     *app.shutdown.write().await = Some(ct);
@@ -495,6 +496,10 @@ pub async fn stop(app: Arc<AppInner>) -> Result<(), String> {
             Ok(_) => {}
             Err(_) => {
                 task.abort();
+                #[expect(
+                    clippy::let_underscore_must_use,
+                    reason = "always Cancelled after abort"
+                )]
                 let _ = task.await;
             }
         }

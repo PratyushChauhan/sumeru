@@ -277,8 +277,7 @@ async fn wait_for_code(auth_url: &str, state: &str, open_browser: bool) -> Resul
         .with_state(cb_state);
     let server = axum::serve(listener, app);
     let _abort = AbortOnDrop(Some(tokio::spawn(async move {
-        // The server only ends on abort; an I/O error just means no callback arrives (timeout).
-        let _ = server.await;
+        crate::log_err("oauth callback server", server.await);
     })));
 
     let shown = SIGN_IN_URL.try_with(|tx| tx.send(auth_url.to_string()).is_ok()) == Ok(true);
@@ -312,7 +311,8 @@ fn persist_client(
         .and_then(|u| u.host_str().map(str::to_string))
     {
         // Host reuse is a convenience; the per-MCP client above is what sign-in depends on.
-        let _ = config::store_oauth_host_client(&host, client_id, client_secret);
+        let saved = config::store_oauth_host_client(&host, client_id, client_secret);
+        crate::log_err("can't save the OAuth client for the host", saved);
     }
     Ok(())
 }
@@ -462,9 +462,7 @@ fn secret_for_client_id(
     saved_id: Option<String>,
     saved_secret: Option<String>,
 ) -> Option<String> {
-    client_secret.or_else(|| {
-        saved_id.filter(|saved| saved == id).and(saved_secret)
-    })
+    client_secret.or_else(|| saved_id.filter(|saved| saved == id).and(saved_secret))
 }
 
 /// Resolve OAuth client credentials for an MCP.
@@ -683,6 +681,10 @@ async fn oauth_callback(
         }
     };
     if let Some(tx) = state.tx.lock().ok().and_then(|mut g| g.take()) {
+        #[expect(
+            clippy::let_underscore_must_use,
+            reason = "fails only if sign-in timed out"
+        )]
         let _ = tx.send(result);
     }
     Html(
