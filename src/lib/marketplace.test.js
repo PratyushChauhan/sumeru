@@ -12,6 +12,7 @@ import {
   serverGroups,
 } from "./marketplace.js";
 
+// eslint-disable-next-line max-lines-per-function -- describe() only groups tests; each it() stays short.
 describe("marketplace helpers", () => {
   it("lists curated catalog entries", () => {
     const entries = listMarketplaceEntries();

@@ -26,6 +26,6 @@ Adapted from Holzmann's [Power of 10](https://spinroot.com/gerard/pdf/P10.pdf) (
 7. Never drop errors silently: no `let _ =`, `.ok()`, `try?` or empty `catch` on fallible calls without a comment saying why; no `unwrap`/`expect`/`!` on runtime input.
 8. Keep `#[cfg]`/`#if` to platform splits; keep macros simple.
 9. No `unsafe` or raw pointers; avoid indirection that hides control flow (`Box<dyn Fn>`, dispatch by string).
-10. Zero warnings: clippy, the Swift compiler and svelte-check must pass clean.
+10. Zero warnings: clippy, the Swift compiler, ESLint and svelte-check must pass clean.
 
-In Rust, clippy lints in `src-tauri/Cargo.toml` (limits in `clippy.toml`) enforce rules 4, 7 and 9 (and rule 2 for `loop`s with no exit). Warnings are errors: `warnings = "deny"` in `Cargo.toml` and `-warnings-as-errors` in `macos/Package.swift`, so any rustc, clippy or Swift warning fails the build. Mark a justified exception with `#[expect(lint, reason = "...")]` at the line it applies to, and use `log_err` for best-effort calls whose failure should still be visible.
+In Rust, clippy lints in `src-tauri/Cargo.toml` (limits in `clippy.toml`) enforce rules 4, 7 and 9 (and rule 2 for `loop`s with no exit). Warnings are errors: `warnings = "deny"` in `Cargo.toml` and `-warnings-as-errors` in `macos/Package.swift`, so any rustc, clippy or Swift warning fails the build. Mark a justified exception with `#[expect(lint, reason = "...")]` at the line it applies to, and use `log_err` for best-effort calls whose failure should still be visible. In JS/Svelte, `npm run lint` runs ESLint (`eslint.config.js`: rules 4, 7 and 9) and svelte-check with zero warnings allowed; mark an exception with `// eslint-disable-next-line <rule> -- <reason>`.

@@ -6,6 +6,7 @@ const URL_ = "http://127.0.0.1:7341/mcp";
 const TOKEN = "tok+/=";
 const byId = (id) => agentInstalls(URL_, TOKEN).find((a) => a.id === id);
 
+// eslint-disable-next-line max-lines-per-function -- describe() only groups tests; each it() stays short.
 describe("agent install recipes", () => {
   it("covers each supported agent once", () => {
     assert.deepEqual(
