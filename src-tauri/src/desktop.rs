@@ -66,103 +66,126 @@ fn silence_ayatana_deprecation() {
 /// Inputs: app handle. Outputs: main window shown and focused when present.
 fn show_main(app: &tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
-        let _ = window.unminimize();
-        let _ = window.show();
-        let _ = window.set_focus();
+        crate::log_err("can't unminimize", window.unminimize());
+        crate::log_err("can't show the window", window.show());
+        crate::log_err("can't focus the window", window.set_focus());
     }
 }
 
 /// Inputs: none. Outputs: runs the Tauri desktop app (tray, autostart, gateway).
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
             Some(vec!["--hidden"]),
         ))
-        .setup(|app| {
-            let dir = crate::sumeru_config_dir()?;
-            std::fs::create_dir_all(&dir)?;
-            let inner = Arc::new(AppInner::new(dir).map_err(|e| e.to_string())?);
-            app.manage(State(inner.clone()));
-            // Keychain reads can prompt; do them here, not on the main thread, so the window shows.
-            tauri::async_runtime::spawn(api::autostart_gateway(inner));
-
-            #[cfg(target_os = "linux")]
-            silence_ayatana_deprecation();
-
-            let open = MenuItem::with_id(app, "open", "Open", true, None::<&str>)?;
-            let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open, &quit])?;
-            let mut tray = TrayIconBuilder::new()
-                .menu(&menu)
-                .tooltip("sumeru")
-                .on_menu_event(|app, event| match event.id().as_ref() {
-                    "open" => show_main(app),
-                    "quit" => app.exit(0),
-                    _ => {}
-                })
-                .on_tray_icon_event(|tray, event| {
-                    if let TrayIconEvent::Click {
-                        button: MouseButton::Left,
-                        button_state: MouseButtonState::Up,
-                        ..
-                    } = event
-                    {
-                        show_main(tray.app_handle());
-                    }
-                });
-            if let Some(icon) = app.default_window_icon() {
-                tray = tray.icon(icon.clone());
-            }
-            tray.build(app)?;
-
-            if std::env::args().any(|a| a == "--hidden") {
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.hide();
-                }
-            }
-            Ok(())
-        })
+        .setup(setup)
         .invoke_handler(tauri::generate_handler![
             api,
             get_autostart,
             set_autostart,
             open_docs
         ])
-        .build(tauri::generate_context!())
-        .expect("error while building tauri application")
-        .run(|app_handle, event| match &event {
-            tauri::RunEvent::WindowEvent {
-                label,
-                event: tauri::WindowEvent::CloseRequested { api, .. },
-                ..
-            } if label == "main" => {
-                api.prevent_close();
-                if let Some(window) = app_handle.get_webview_window("main") {
-                    let _ = window.hide();
-                }
-            }
-            tauri::RunEvent::ExitRequested { api, .. } => {
-                let Some(state) = app_handle.try_state::<State>() else {
-                    return;
-                };
-                if state
-                    .0
-                    .exiting
-                    .swap(true, std::sync::atomic::Ordering::SeqCst)
-                {
-                    return;
-                }
-                api.prevent_exit();
-                let handle = app_handle.clone();
-                tauri::async_runtime::spawn(async move {
-                    if let Some(state) = handle.try_state::<State>() {
-                        let _ = gateway::stop(state.0.clone()).await;
-                    }
-                    handle.exit(0);
-                });
-            }
+        .build(tauri::generate_context!());
+    match app {
+        Ok(app) => app.run(on_run_event),
+        Err(err) => {
+            eprintln!("sumeru: can't start the desktop app: {err}");
+            std::process::exit(1);
+        }
+    }
+}
+
+/// Inputs: app being set up. Outputs: Ok after app state is managed, the gateway autostart is
+/// spawned, the tray is built and (with `--hidden`) the main window is hidden.
+fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    let dir = crate::sumeru_config_dir()?;
+    std::fs::create_dir_all(&dir)?;
+    let inner = Arc::new(AppInner::new(dir).map_err(|e| e.to_string())?);
+    app.manage(State(inner.clone()));
+    // Keychain reads can prompt; do them here, not on the main thread, so the window shows.
+    tauri::async_runtime::spawn(api::autostart_gateway(inner));
+
+    #[cfg(target_os = "linux")]
+    silence_ayatana_deprecation();
+
+    build_tray(app)?;
+    if std::env::args().any(|a| a == "--hidden") {
+        if let Some(window) = app.get_webview_window("main") {
+            crate::log_err("can't hide the window", window.hide());
+        }
+    }
+    Ok(())
+}
+
+/// Inputs: app. Outputs: Ok after the tray (Open/Quit menu, left click opens) is built.
+fn build_tray(app: &tauri::App) -> tauri::Result<()> {
+    let open = MenuItem::with_id(app, "open", "Open", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&open, &quit])?;
+    let mut tray = TrayIconBuilder::new()
+        .menu(&menu)
+        .tooltip("sumeru")
+        .on_menu_event(|app, event| match event.id().as_ref() {
+            "open" => show_main(app),
+            "quit" => app.exit(0),
             _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                show_main(tray.app_handle());
+            }
         });
+    if let Some(icon) = app.default_window_icon() {
+        tray = tray.icon(icon.clone());
+    }
+    tray.build(app)?;
+    Ok(())
+}
+
+/// Inputs: app handle, run event. Outputs: closing the main window hides it; the first exit
+/// request is deferred until the gateway stops, then the app exits.
+fn on_run_event(app_handle: &tauri::AppHandle, event: tauri::RunEvent) {
+    match &event {
+        tauri::RunEvent::WindowEvent {
+            label,
+            event: tauri::WindowEvent::CloseRequested { api, .. },
+            ..
+        } if label == "main" => {
+            api.prevent_close();
+            if let Some(window) = app_handle.get_webview_window("main") {
+                crate::log_err("can't hide the window", window.hide());
+            }
+        }
+        tauri::RunEvent::ExitRequested { api, .. } => {
+            let Some(state) = app_handle.try_state::<State>() else {
+                return;
+            };
+            if state
+                .0
+                .exiting
+                .swap(true, std::sync::atomic::Ordering::SeqCst)
+            {
+                return;
+            }
+            api.prevent_exit();
+            let handle = app_handle.clone();
+            tauri::async_runtime::spawn(async move {
+                if let Some(state) = handle.try_state::<State>() {
+                    crate::log_err(
+                        "can't stop the gateway",
+                        gateway::stop(state.0.clone()).await,
+                    );
+                }
+                handle.exit(0);
+            });
+        }
+        _ => {}
+    }
 }

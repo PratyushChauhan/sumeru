@@ -129,10 +129,14 @@ impl Client {
             if let Ok(stream) = std::os::unix::net::UnixStream::connect(dir.join(api::SOCKET)) {
                 return Ok(Self::Socket(BufReader::new(stream)));
             }
-            if let Some(lock) = config::lock_store(dir, Duration::ZERO) {
-                let app = AppInner::new(dir.to_path_buf()).map_err(|e| e.to_string())?;
-                let rt = tokio::runtime::Runtime::new().map_err(|e| e.to_string())?;
-                return Ok(Self::Direct(Arc::new(app), rt, lock));
+            match config::lock_store(dir, Duration::ZERO) {
+                Err(err) if err.kind() == std::io::ErrorKind::TimedOut => {}
+                Err(err) => return Err(format!("can't lock the config store: {err}")),
+                Ok(lock) => {
+                    let app = AppInner::new(dir.to_path_buf()).map_err(|e| e.to_string())?;
+                    let rt = tokio::runtime::Runtime::new().map_err(|e| e.to_string())?;
+                    return Ok(Self::Direct(Arc::new(app), rt, lock));
+                }
             }
             std::thread::sleep(Duration::from_millis(100));
         }
@@ -227,12 +231,12 @@ fn run_in(dir: &Path, args: &[String]) -> Result<(Value, String), String> {
     if a.flag("help") {
         return Ok((json!({ "usage": USAGE }), USAGE.into()));
     }
-    let mut client = None;
+    let mut client: Option<Client> = None;
     exec(&a, &mut |method, params| {
-        if client.is_none() {
-            client = Some(Client::open(dir)?);
+        if let Some(client) = client.as_mut() {
+            return client.call(method, params);
         }
-        client.as_mut().expect("opened").call(method, params)
+        client.insert(Client::open(dir)?).call(method, params)
     })
 }
 
@@ -242,85 +246,13 @@ type Call<'a> = dyn FnMut(&str, Value) -> Result<Value, String> + 'a;
 fn exec(a: &Args, call: &mut Call) -> Result<(Value, String), String> {
     let pos: Vec<&str> = a.pos.iter().map(String::as_str).collect();
     match pos.as_slice() {
-        ["servers", "list"] => {
-            let servers = call("list_servers", Value::Null)?;
-            let text = rows(&servers, |s| {
-                let t = &s["transport"];
-                let target = t["url"]
-                    .as_str()
-                    .or(t["command"].as_str())
-                    .unwrap_or_default();
-                let state = if s["enabled"] == true {
-                    "enabled"
-                } else {
-                    "disabled"
-                };
-                format!(
-                    "{}\t{state}\t{target}\t{}",
-                    text(&s["name"]),
-                    text(&s["id"])
-                )
-            });
-            Ok((servers, text))
-        }
+        ["servers", "list"] => list_servers(call),
         ["servers", "add"] => add_server(a, call),
         ["servers", verb @ ("remove" | "enable" | "disable" | "login"), server] => {
-            let servers = call("list_servers", Value::Null)?;
-            let s = find(&servers, server, "server")?;
-            let (id, name) = (s["id"].clone(), text(&s["name"]));
-            let done = match *verb {
-                "remove" => call("remove_server", json!({ "id": id })).map(|_| "removed"),
-                "login" => {
-                    let url = s["transport"]["url"]
-                        .as_str()
-                        .ok_or("only URL servers sign in")?;
-                    let secret = a.flag("client-secret-stdin").then(read_stdin).transpose()?;
-                    let params = json!({ "url": url, "id": id, "clientId": a.opt("client-id"),
-                        "clientSecret": secret, "noBrowser": a.flag("no-browser") });
-                    call("start_mcp_oauth", params).map(|_| "signed in to")
-                }
-                _ => {
-                    let enabled = *verb == "enable";
-                    call(
-                        "set_server_enabled",
-                        json!({ "id": id, "enabled": enabled }),
-                    )
-                    .map(|_| if enabled { "enabled" } else { "disabled" })
-                }
-            }?;
-            Ok((json!({ "id": id, "name": name }), format!("{done} {name}")))
+            server_verb(a, call, verb, server)
         }
-        ["keys", "list"] | ["keys", "list", _] => {
-            let (keys, servers) = (
-                call("list_keys", Value::Null)?,
-                call("list_servers", Value::Null)?,
-            );
-            let only = pos
-                .get(2)
-                .map(|k| find(&keys, k, "key"))
-                .transpose()?
-                .map(|k| k["id"].clone());
-            let views: Vec<Value> = list(&keys)
-                .iter()
-                .filter(|k| only.as_ref().is_none_or(|id| k["id"] == *id))
-                .map(|k| key_view(k, &servers))
-                .collect::<Result<_, _>>()?;
-            let views = Value::from(views);
-            let text = rows(&views, |k| {
-                let names: Vec<_> = list(&k["servers"])
-                    .iter()
-                    .map(|s| text(&s["name"]))
-                    .collect();
-                format!(
-                    "{}\t{}\t{}\t{}",
-                    text(&k["name"]),
-                    text(&k["mode"]),
-                    names.join(", "),
-                    text(&k["id"])
-                )
-            });
-            Ok((views, text))
-        }
+        ["keys", "list"] => list_keys(call, None),
+        ["keys", "list", key] => list_keys(call, Some(key)),
         ["keys", "add", name] => {
             let id = call(
                 "upsert_key",
@@ -332,45 +264,144 @@ fn exec(a: &Args, call: &mut Call) -> Result<(Value, String), String> {
             ))
         }
         ["keys", verb @ ("grant" | "revoke"), key, server] => {
-            let (keys, servers) = (
-                call("list_keys", Value::Null)?,
-                call("list_servers", Value::Null)?,
-            );
-            let mut k: ApiKey = serde_json::from_value(find(&keys, key, "key")?.clone())
-                .map_err(|e| e.to_string())?;
-            let s = find(&servers, server, "server")?;
-            k.set_access(s["id"].as_str().unwrap_or_default(), *verb == "grant");
-            call(
-                "set_key_access",
-                json!({ "keyId": k.id, "mcpId": s["id"], "allow": *verb == "grant" }),
-            )?;
-            let view = key_view(
-                &serde_json::to_value(&k).map_err(|e| e.to_string())?,
-                &servers,
-            )?;
-            let done = if *verb == "grant" {
-                "granted"
-            } else {
-                "revoked"
-            };
-            Ok((view, format!("{done} {} for {}", text(&s["name"]), k.name)))
+            key_access(call, *verb == "grant", key, server)
         }
-        ["keys", "token", key] => {
-            let keys = call("list_keys", json!({ "tokens": true }))?;
-            let k = find(&keys, key, "key")?;
-            let token = text(&k["token"]);
-            if token.is_empty() {
-                return Err(
-                    "key token not loaded yet (is Sumeru waiting on a keychain prompt?)".into(),
-                );
-            }
-            Ok((
-                json!({ "id": k["id"], "name": k["name"], "token": token }),
-                token,
-            ))
-        }
+        ["keys", "token", key] => key_token(call, key),
         _ => Err(USAGE.into()),
     }
+}
+
+/// Inputs: command caller. Outputs: every server as JSON plus one tab-separated line per server.
+fn list_servers(call: &mut Call) -> Result<(Value, String), String> {
+    let servers = call("list_servers", Value::Null)?;
+    let text = rows(&servers, |s| {
+        let t = &s["transport"];
+        let target = t["url"]
+            .as_str()
+            .or(t["command"].as_str())
+            .unwrap_or_default();
+        let state = if s["enabled"] == true {
+            "enabled"
+        } else {
+            "disabled"
+        };
+        format!(
+            "{}\t{state}\t{target}\t{}",
+            text(&s["name"]),
+            text(&s["id"])
+        )
+    });
+    Ok((servers, text))
+}
+
+/// Inputs: args (login flags), command caller, verb (`remove`/`enable`/`disable`/`login`), server
+/// name or id. Outputs: the server's id and name plus what was done, or an error.
+fn server_verb(
+    a: &Args,
+    call: &mut Call,
+    verb: &str,
+    server: &str,
+) -> Result<(Value, String), String> {
+    let servers = call("list_servers", Value::Null)?;
+    let s = find(&servers, server, "server")?;
+    let (id, name) = (s["id"].clone(), text(&s["name"]));
+    let done = match verb {
+        "remove" => call("remove_server", json!({ "id": id })).map(|_| "removed"),
+        "login" => {
+            let url = s["transport"]["url"]
+                .as_str()
+                .ok_or("only URL servers sign in")?;
+            let secret = a.flag("client-secret-stdin").then(read_stdin).transpose()?;
+            let params = json!({ "url": url, "id": id, "clientId": a.opt("client-id"),
+                "clientSecret": secret, "noBrowser": a.flag("no-browser") });
+            call("start_mcp_oauth", params).map(|_| "signed in to")
+        }
+        _ => {
+            let enabled = verb == "enable";
+            call(
+                "set_server_enabled",
+                json!({ "id": id, "enabled": enabled }),
+            )
+            .map(|_| if enabled { "enabled" } else { "disabled" })
+        }
+    }?;
+    Ok((json!({ "id": id, "name": name }), format!("{done} {name}")))
+}
+
+/// Inputs: command caller, optional key name or id to show alone. Outputs: key views (with their
+/// servers) as JSON plus one tab-separated line per key, or an error if the key is unknown.
+fn list_keys(call: &mut Call, only: Option<&str>) -> Result<(Value, String), String> {
+    let (keys, servers) = (
+        call("list_keys", Value::Null)?,
+        call("list_servers", Value::Null)?,
+    );
+    let only = only
+        .map(|k| find(&keys, k, "key"))
+        .transpose()?
+        .map(|k| k["id"].clone());
+    let views: Vec<Value> = list(&keys)
+        .iter()
+        .filter(|k| only.as_ref().is_none_or(|id| k["id"] == *id))
+        .map(|k| key_view(k, &servers))
+        .collect::<Result<_, _>>()?;
+    let views = Value::from(views);
+    let text = rows(&views, |k| {
+        let names: Vec<_> = list(&k["servers"])
+            .iter()
+            .map(|s| text(&s["name"]))
+            .collect();
+        format!(
+            "{}\t{}\t{}\t{}",
+            text(&k["name"]),
+            text(&k["mode"]),
+            names.join(", "),
+            text(&k["id"])
+        )
+    });
+    Ok((views, text))
+}
+
+/// Inputs: command caller, grant (true) or revoke, key and server names or ids. Outputs: the
+/// updated key view plus what was done, or an error if either is unknown.
+fn key_access(
+    call: &mut Call,
+    grant: bool,
+    key: &str,
+    server: &str,
+) -> Result<(Value, String), String> {
+    let (keys, servers) = (
+        call("list_keys", Value::Null)?,
+        call("list_servers", Value::Null)?,
+    );
+    let mut k: ApiKey =
+        serde_json::from_value(find(&keys, key, "key")?.clone()).map_err(|e| e.to_string())?;
+    let s = find(&servers, server, "server")?;
+    k.set_access(s["id"].as_str().unwrap_or_default(), grant);
+    call(
+        "set_key_access",
+        json!({ "keyId": k.id, "mcpId": s["id"], "allow": grant }),
+    )?;
+    let view = key_view(
+        &serde_json::to_value(&k).map_err(|e| e.to_string())?,
+        &servers,
+    )?;
+    let done = if grant { "granted" } else { "revoked" };
+    Ok((view, format!("{done} {} for {}", text(&s["name"]), k.name)))
+}
+
+/// Inputs: command caller, key name or id. Outputs: the key's id, name and token (text is the bare
+/// token), or an error if the key is unknown or its token isn't loaded yet.
+fn key_token(call: &mut Call, key: &str) -> Result<(Value, String), String> {
+    let keys = call("list_keys", json!({ "tokens": true }))?;
+    let k = find(&keys, key, "key")?;
+    let token = text(&k["token"]);
+    if token.is_empty() {
+        return Err("key token not loaded yet (is Sumeru waiting on a keychain prompt?)".into());
+    }
+    Ok((
+        json!({ "id": k["id"], "name": k["name"], "token": token }),
+        token,
+    ))
 }
 
 /// Inputs: args (`--name` plus `--url`/`--header`/`--bearer-stdin` or `--command`/`--arg`/`--env`),
@@ -584,9 +615,9 @@ mod tests {
         );
     }
 
-    /// Inputs: config dir (engine socket or direct store). Outputs: asserts the agent flow: add a
-    /// server, add a key, grant it, list the key's servers, read the token, disable, revoke, remove.
-    fn agent_flow(dir: &Path) {
+    /// Inputs: config dir. Outputs: the new Granola server's id; asserts its header secret goes to
+    /// the keychain (not servers.json) and that a duplicate name is rejected.
+    fn add_granola(dir: &Path) -> String {
         let added = sumeru(
             dir,
             "servers add --name Granola --url https://mcp.granola.ai/mcp --header X-Team=t1 --json",
@@ -594,7 +625,7 @@ mod tests {
         .unwrap();
         let id = text(&added["id"]);
         assert_eq!(
-            config::get_header_secret(&id, "X-Team").as_deref(),
+            config::get_header_secret(&id, "X-Team").unwrap().as_deref(),
             Some("t1")
         );
         let file = std::fs::read_to_string(dir.join("servers.json")).unwrap();
@@ -607,7 +638,13 @@ mod tests {
             "servers add --name granola --url https://x.example/mcp"
         )
         .is_err());
+        id
+    }
 
+    /// Inputs: config dir (engine socket or direct store). Outputs: asserts the agent flow: add a
+    /// server, add a key, grant it, list the key's servers, read the token, disable, revoke, remove.
+    fn agent_flow(dir: &Path) {
+        let id = add_granola(dir);
         sumeru(dir, "keys add doppl").unwrap();
         assert_eq!(
             sumeru(dir, "keys list doppl").unwrap()[0]["servers"],
@@ -631,7 +668,7 @@ mod tests {
         assert_eq!(sumeru(dir, "servers list").unwrap()[0]["enabled"], false);
         sumeru(dir, "servers enable Granola").unwrap();
         assert_eq!(
-            config::get_header_secret(&id, "X-Team").as_deref(),
+            config::get_header_secret(&id, "X-Team").unwrap().as_deref(),
             Some("t1")
         );
         sumeru(dir, "keys revoke doppl Granola").unwrap();
@@ -678,7 +715,7 @@ mod tests {
         let (dir, rt, app) = engine();
         rt.block_on(app.reload_tokens()).unwrap();
         // The engine owns the lock, so every call below must have gone through its socket.
-        assert!(config::lock_store(dir.path(), Duration::ZERO).is_none());
+        assert!(config::lock_store(dir.path(), Duration::ZERO).is_err());
         agent_flow(dir.path());
         let in_engine = rt
             .block_on(api::dispatch(&app, "list_keys", Value::Null))
@@ -780,8 +817,14 @@ mod tests {
         let callback = format!("{}?code=c&state={state}", oauth::REDIRECT_URI);
         rt.block_on(reqwest::get(callback)).unwrap();
         assert_eq!(next_line(&mut conn), json!({ "id": 1, "result": null }));
-        assert_eq!(config::get_bearer_secret(&id).as_deref(), Some("at"));
-        assert_eq!(config::get_oauth_refresh(&id).as_deref(), Some("rt"));
+        assert_eq!(
+            config::get_bearer_secret(&id).unwrap().as_deref(),
+            Some("at")
+        );
+        assert_eq!(
+            config::get_oauth_refresh(&id).unwrap().as_deref(),
+            Some("rt")
+        );
         let listed = sumeru(dir.path(), "servers list").unwrap();
         assert_eq!(
             listed[0]["transport"]["has_bearer"], true,
@@ -803,7 +846,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         agent_flow(dir.path());
         assert!(
-            config::lock_store(dir.path(), Duration::ZERO).is_some(),
+            config::lock_store(dir.path(), Duration::ZERO).is_ok(),
             "lock released after use"
         );
     }

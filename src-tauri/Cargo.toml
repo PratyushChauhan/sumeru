@@ -1,6 +1,6 @@
 [package]
 name = "sumeru"
-version = "0.4.5"
+version = "0.4.6"
 description = "Local MCP funnel desktop app"
 authors = ["Pratyush Chauhan"]
 license = "MIT"
@@ -53,6 +53,19 @@ tracing = { version = "0.1", features = ["release_max_level_off"] }
 sha2 = "0.11.0"
 base64 = "0.22.1"
 open = "5.4.0"
+
+# Safety rules in AGENTS.md (rule 10: CI runs clippy with -D warnings). Limits in clippy.toml.
+[lints.rust]
+warnings = "deny" # -Werror: every rustc and clippy warning fails the build
+unsafe_code = "forbid"
+
+[lints.clippy]
+too_many_lines = "warn"
+unwrap_used = "warn"
+expect_used = "warn"
+let_underscore_must_use = "warn"
+unused_result_ok = "warn"
+infinite_loop = "warn"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # Apple's Security.framework (already linked by keyring) avoids bundling rustls + aws-lc-rs.

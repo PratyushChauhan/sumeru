@@ -178,7 +178,12 @@ async fn upsert_server(app: &App, a: UpsertServer) -> Result<String, String> {
     if let McpTransport::Http { has_bearer, .. } = &mut transport {
         let keep_bearer = !*has_bearer
             && a.secrets.bearer.as_ref().is_none_or(|b| b.is_empty())
-            && config::get_bearer_secret(&id).is_some();
+            && off_worker({
+                let id = id.clone();
+                move || config::get_bearer_secret(&id)
+            })
+            .await?
+            .is_some();
         if keep_bearer {
             *has_bearer = true;
         }
@@ -205,11 +210,23 @@ async fn upsert_server(app: &App, a: UpsertServer) -> Result<String, String> {
         })
     })
     .await?;
-    if let Some(prev) = &previous {
-        prune_secrets(prev, &server).map_err(|e| e.to_string())?;
+    if let Some(prev) = previous {
+        off_worker(move || prune_secrets(&prev, &server)).await?;
     }
     app.pool.invalidate(&id).await;
     Ok(id)
+}
+
+/// Inputs: blocking secret I/O (a cold vault read or a write may wait up to 10 min on another
+/// process's `vault.lock`). Outputs: its result, run on the blocking pool so async workers don't
+/// stall.
+async fn off_worker<T: Send + 'static>(
+    io: impl FnOnce() -> Result<T, config::ConfigError> + Send + 'static,
+) -> Result<T, String> {
+    let joined = tokio::task::spawn_blocking(io)
+        .await
+        .map_err(|e| e.to_string())?;
+    joined.map_err(|e| e.to_string())
 }
 
 /// Inputs: app state, a change to the config (may fail). Outputs: the change's result once the
@@ -337,13 +354,13 @@ async fn remove_key(app: &App, id: String) -> Result<(), String> {
         Ok(())
     })
     .await?;
-    config::delete_key_token(&id).map_err(|e| e.to_string())?;
+    off_worker(move || config::delete_key_token(&id)).await?;
     app.reload_tokens().await
 }
 
 /// Inputs: key id. Outputs: the key's new token (the old one stops working immediately).
 async fn rotate_key(app: &App, id: String) -> Result<String, String> {
-    let token = config::rotate_key_token(&id).map_err(|e| e.to_string())?;
+    let token = off_worker(move || config::rotate_key_token(&id)).await?;
     app.reload_tokens().await?;
     Ok(token)
 }
@@ -446,9 +463,15 @@ async fn test_draft(app: &App, a: TestDraft) -> Result<String, String> {
 /// serves `engine.sock`.
 async fn own_store(app: &App, wait: std::time::Duration) -> bool {
     let dir = app.dir.clone();
-    let Ok(Some(lock)) = tokio::task::spawn_blocking(move || config::lock_store(&dir, wait)).await
-    else {
-        return false;
+    let lock = tokio::task::spawn_blocking(move || config::lock_store(&dir, wait)).await;
+    let lock = match lock.unwrap_or_else(|e| Err(std::io::Error::other(e))) {
+        Ok(lock) => lock,
+        Err(err) => {
+            if err.kind() != std::io::ErrorKind::TimedOut {
+                eprintln!("sumeru: can't lock the config store: {err}");
+            }
+            return false;
+        }
     };
     match config::load_config(&app.dir) {
         Ok(cfg) => *app.config.write().await = cfg,
@@ -474,7 +497,7 @@ pub async fn autostart_gateway(app: App) {
         tokio::spawn(async move {
             let _edits = edits;
             if own_store(&app, std::time::Duration::MAX).await {
-                let _ = app.reload_tokens().await;
+                crate::log_err("can't reload key tokens", app.reload_tokens().await);
             }
         });
     }
@@ -490,16 +513,23 @@ pub async fn autostart_gateway(app: App) {
 /// Inputs: app state (this process holds the store lock). Outputs: sets the config dir to 0700 and answers CLI connections on `engine.sock` (0600; only peers whose uid
 /// owns the config dir) until the process exits.
 #[cfg(unix)]
+#[expect(clippy::infinite_loop, reason = "serves until the process exits")]
 pub async fn serve_socket(app: App) {
     use std::os::unix::fs::{MetadataExt, PermissionsExt};
     let path = app.dir.join(SOCKET);
-    let _ = std::fs::set_permissions(&app.dir, std::fs::Permissions::from_mode(0o700));
-    let _ = std::fs::remove_file(&path); // stale from a crash; we own the lock, so no live engine
+    let private = std::fs::set_permissions(&app.dir, std::fs::Permissions::from_mode(0o700));
+    crate::log_err("can't restrict the config dir", private);
+    #[expect(
+        clippy::let_underscore_must_use,
+        reason = "a stale socket is usually not there"
+    )]
+    let _ = std::fs::remove_file(&path);
     let listener = match tokio::net::UnixListener::bind(&path) {
         Ok(listener) => listener,
         Err(err) => return eprintln!("sumeru: CLI socket failed: {err}"),
     };
-    let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+    let private = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+    crate::log_err("can't restrict the CLI socket", private);
     let owner = std::fs::metadata(&app.dir).map(|m| m.uid()).ok();
     loop {
         match listener.accept().await {
@@ -535,6 +565,7 @@ async fn serve_conn(app: App, stream: tokio::net::UnixStream) {
                 Ok(None) | Err(_) = lines.next_line(), if sign_in => return,
                 Some(url) = rx.recv() => {
                     let event = json!({ "sign_in_url": url }).to_string() + "\n";
+                    #[expect(clippy::let_underscore_must_use, reason = "the CLI may have quit")]
                     let _ = write.write_all(event.as_bytes()).await;
                 }
             }
@@ -579,11 +610,18 @@ pub async fn serve_engine(app: App) {
         tokio::spawn(async move {
             let reply = handle_line(&app, &line).await + "\n";
             let mut out = out.lock().await;
-            let _ = out.write_all(reply.as_bytes()).await;
-            let _ = out.flush().await;
+            #[expect(
+                clippy::let_underscore_must_use,
+                reason = "stdout fails only if the app quit"
+            )]
+            let _ = async {
+                out.write_all(reply.as_bytes()).await?;
+                out.flush().await
+            }
+            .await;
         });
     }
-    let _ = gateway::stop(app).await;
+    crate::log_err("can't stop the gateway", gateway::stop(app).await);
 }
 
 #[cfg(test)]

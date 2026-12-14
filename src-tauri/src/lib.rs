@@ -35,6 +35,26 @@ fn sumeru_config_dir() -> Result<PathBuf, String> {
     Ok(base.join(APP_IDENTIFIER).join("sumeru"))
 }
 
+/// Inputs: what was being done, its result. Outputs: none; a failure is logged to stderr. For
+/// best-effort steps the caller can't act on, so their errors are never dropped silently.
+fn log_err<T, E: std::fmt::Display>(what: &str, result: Result<T, E>) {
+    if let Err(err) = result {
+        eprintln!("sumeru: {what}: {err}");
+    }
+}
+
+/// Inputs: command name for the error message. Outputs: a multi-threaded tokio runtime; exits
+/// the process if it can't be built.
+fn runtime_or_exit(who: &str) -> tokio::runtime::Runtime {
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .unwrap_or_else(|err| {
+            eprintln!("sumeru {who}: can't start the async runtime: {err}");
+            std::process::exit(1)
+        })
+}
+
 /// Inputs: process args (`--key <name|id>` picks the API key scope; default: Default key).
 /// Outputs: runs gateway tools over MCP stdio until EOF.
 pub fn run_mcp_stdio() {
@@ -56,11 +76,7 @@ pub fn run_mcp_stdio() {
         eprintln!("sumeru mcp-stdio: failed to create config directory: {err}");
         std::process::exit(1);
     }
-    let rt = tokio::runtime::Builder::new_multi_thread()
-        .enable_all()
-        .build()
-        .expect("tokio runtime");
-    rt.block_on(async move {
+    runtime_or_exit("mcp-stdio").block_on(async move {
         let inner = match AppInner::new(dir) {
             Ok(inner) => Arc::new(inner),
             Err(err) => {
@@ -95,10 +111,7 @@ pub fn run_engine() {
             std::process::exit(1);
         }
     };
-    let rt = tokio::runtime::Builder::new_multi_thread()
-        .enable_all()
-        .build()
-        .expect("tokio runtime");
+    let rt = runtime_or_exit("engine");
     rt.block_on(api::serve_engine(inner));
     rt.shutdown_background(); // don't wait on a background store-lock wait at exit
 }

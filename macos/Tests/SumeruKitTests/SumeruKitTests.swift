@@ -175,24 +175,38 @@ let servers = ["a", "b", "c"].map { Server(id: $0, name: $0, enabled: true, tran
 }
 
 @Suite struct EngineFraming {
+    /// Inputs: shell script body. Outputs: path to an executable fake `sumeru engine`.
+    func fakeEngine(_ body: String) throws -> URL {
+        let script = FileManager.default.temporaryDirectory.appending(path: "fake-engine-\(UUID()).sh")
+        try "#!/bin/sh\n\(body)".write(to: script, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+        return script
+    }
+
     /// A fake `sumeru engine`: echoes each request id, replies with an error for method "fail".
     @Test func repliesMatchById() async throws {
-        let script = FileManager.default.temporaryDirectory.appending(path: "fake-engine-\(UUID()).sh")
-        try """
-        #!/bin/sh
+        let engine = EngineProcess(executable: try fakeEngine("""
         while read -r line; do
           id=$(echo "$line" | sed -E 's/.*"id":([0-9]+).*/\\1/')
           case "$line" in *'"fail"'*) echo "{\\"id\\":$id,\\"error\\":\\"nope\\"}";;
           *) echo "{\\"id\\":$id,\\"result\\":{\\"running\\":true,\\"endpoint\\":\\"e$id\\"}}";; esac
         done
-        """.write(to: script, atomically: true, encoding: .utf8)
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
-        let engine = EngineProcess(executable: script)
+        """))
         async let a: Status = engine.call("get_status")
         async let b: Status = engine.call("get_status")
         let (sa, sb) = try await (a, b)
         #expect(Set([sa.endpoint, sb.endpoint]) == ["e1", "e2"])
         await #expect(throws: EngineError("nope")) { try await engine.run("fail") }
         await engine.stop()
+    }
+
+    /// An engine whose stdout hit EOF must not leave the reader spinning (was ~100% CPU).
+    @Test func closedStdoutGoesIdle() async throws {
+        let engine = EngineProcess(executable: try fakeEngine("exec >&-; cat >/dev/null"))
+        let call = Task { try await engine.run("x") }
+        for _ in 0..<40 { if await engine.isReading == false { break }; try await Task.sleep(for: .milliseconds(50)) }
+        try #require(await engine.isReading == false) // unhooked at EOF, not refiring forever
+        await engine.stop()
+        await #expect(throws: EngineError("Sumeru engine stopped")) { try await call.value }
     }
 }

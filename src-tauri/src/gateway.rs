@@ -471,11 +471,12 @@ pub async fn start(app: Arc<AppInner>) -> Result<(), String> {
     };
     let shutdown = ct.clone();
     let task = tokio::spawn(async move {
-        let _ = axum::serve(listener, router)
+        let served = axum::serve(listener, router)
             .with_graceful_shutdown(async move {
                 shutdown.cancelled().await;
             })
             .await;
+        crate::log_err("gateway stopped", served);
     });
 
     *app.shutdown.write().await = Some(ct);
@@ -495,6 +496,10 @@ pub async fn stop(app: Arc<AppInner>) -> Result<(), String> {
             Ok(_) => {}
             Err(_) => {
                 task.abort();
+                #[expect(
+                    clippy::let_underscore_must_use,
+                    reason = "always Cancelled after abort"
+                )]
                 let _ = task.await;
             }
         }
@@ -680,13 +685,7 @@ mod tests {
         )
         .await;
         assert_eq!(initialize.0, StatusCode::OK);
-        assert_eq!(
-            initialize
-                .1
-                .get(header::CONTENT_TYPE)
-                .and_then(|v| v.to_str().ok()),
-            Some("application/json")
-        );
+        assert_eq!(initialize.1[header::CONTENT_TYPE], "application/json");
 
         let initialized =
             post_rpc(&router, TEST_TOKEN, None, None, "notifications/initialized", None).await;
@@ -699,12 +698,7 @@ mod tests {
         let list = post_rpc(&router, TEST_TOKEN, None, Some(2), "tools/list", None).await;
         assert_eq!(list.0, StatusCode::OK);
         assert!(started.elapsed() < std::time::Duration::from_secs(2));
-        assert_eq!(
-            list.1
-                .get(header::CONTENT_TYPE)
-                .and_then(|v| v.to_str().ok()),
-            Some("application/json")
-        );
+        assert_eq!(list.1[header::CONTENT_TYPE], "application/json");
         let names: Vec<_> = list.2["result"]["tools"]
             .as_array()
             .unwrap()

@@ -55,10 +55,8 @@ impl ClientPool {
         };
         if let Some(slot) = slot {
             if let Some(mut cached) = slot.lock().await.take() {
-                let _ = cached
-                    .running
-                    .close_with_timeout(Duration::from_secs(2))
-                    .await;
+                let closed = cached.running.close_with_timeout(CLOSE_TIMEOUT).await;
+                crate::log_err("can't close an upstream", closed);
             }
         }
     }
@@ -71,10 +69,8 @@ impl ClientPool {
         };
         for (_, slot) in slots {
             if let Some(mut cached) = slot.lock().await.take() {
-                let _ = cached
-                    .running
-                    .close_with_timeout(Duration::from_secs(2))
-                    .await;
+                let closed = cached.running.close_with_timeout(CLOSE_TIMEOUT).await;
+                crate::log_err("can't close an upstream", closed);
             }
         }
     }
@@ -94,7 +90,8 @@ impl ClientPool {
         }
         if let Some(mut old) = guard.take() {
             drop(guard);
-            let _ = old.running.close_with_timeout(Duration::from_secs(2)).await;
+            let closed = old.running.close_with_timeout(CLOSE_TIMEOUT).await;
+            crate::log_err("can't close an upstream", closed);
             guard = slot.lock().await;
             if let Some(cached) = guard.as_ref() {
                 if cached.fingerprint == fp && !cached.peer.is_transport_closed() {
@@ -102,9 +99,9 @@ impl ClientPool {
                 }
             }
         }
-        let running = match connect(server).await {
+        let running = match connect(server, CONNECT_TIMEOUT).await {
             Err(err) if is_auth_error(&err) && refresh_bearer(server).await? => {
-                connect(server).await?
+                connect(server, CONNECT_TIMEOUT).await?
             }
             other => other?,
         };
@@ -186,72 +183,133 @@ async fn refresh_bearer(server: &McpServer) -> Result<bool, ConfigError> {
     })
 }
 
-/// Inputs: server definition. Outputs: connected RunningService.
-async fn connect(server: &McpServer) -> Result<RunningService<RoleClient, ()>, ConfigError> {
-    config::reload_secrets(); // another process may have saved new credentials since
-    match &server.transport {
-        McpTransport::Stdio {
-            command,
-            args,
-            env_keys,
-        } => {
-            let cmd = Command::new(command).configure(|c| {
-                c.args(args);
-                c.env_clear();
-                if let Ok(path) = std::env::var("PATH") {
-                    c.env("PATH", path);
-                }
-                if let Ok(home) = std::env::var("HOME") {
-                    c.env("HOME", home);
-                }
-                for key in env_keys {
-                    if let Some(val) = get_env_secret(&server.id, key) {
-                        c.env(key, val);
-                    }
-                }
-            });
-            let transport = TokioChildProcess::new(cmd)
-                .map_err(|e| ConfigError::msg(redact(&e.to_string())))?;
-            ().serve(transport)
-                .await
-                .map_err(|e| ConfigError::msg(redact(&e.to_string())))
+/// How long closing an upstream may take before it is dropped anyway.
+const CLOSE_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// Upper bound on spawning/dialing an upstream and finishing the MCP initialize handshake, so a
+/// silent server cannot hold its pool slot (and with it invalidate/clear/stop) forever.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// Inputs: server definition, time limit. Outputs: connected RunningService, or an error when
+/// connecting fails or does not finish initialize within `limit` (the child is killed on drop).
+async fn connect(
+    server: &McpServer,
+    limit: Duration,
+) -> Result<RunningService<RoleClient, ()>, ConfigError> {
+    let connecting = async {
+        // Secret reads may wait on another process's `vault.lock` or on a write holding `VAULT`,
+        // so they run off the async workers, where `limit` can still end the attempt.
+        let (id, transport) = (server.id.clone(), server.transport.clone());
+        let (secrets, bearer) = tokio::task::spawn_blocking(move || load_secrets(&id, &transport))
+            .await
+            .map_err(|e| ConfigError::msg(e.to_string()))??;
+        match &server.transport {
+            McpTransport::Stdio { command, args, .. } => {
+                connect_stdio(command, args, secrets).await
+            }
+            McpTransport::Http { url, .. } => connect_http(url, secrets, bearer).await,
         }
+    };
+    tokio::time::timeout(limit, connecting).await.map_err(|_| {
+        ConfigError::msg(format!(
+            "{} did not finish connecting within {limit:?}",
+            server.name
+        ))
+    })?
+}
+
+/// Stored secrets an upstream is sent: env vars or headers as (key, value), and the bearer.
+type Secrets = (Vec<(String, String)>, Option<String>);
+
+/// Inputs: mcp id, transport. Outputs: the stored secrets it sends, (env vars or headers as
+/// (key, value), bearer), re-read from the keychain first since another process may have saved
+/// new ones. Blocking. Secretless servers never touch the keychain.
+fn load_secrets(id: &str, transport: &McpTransport) -> Result<Secrets, ConfigError> {
+    let (env, keys, has_bearer) = match transport {
+        McpTransport::Stdio { env_keys, .. } => (true, env_keys, false),
         McpTransport::Http {
-            url,
             header_keys,
             has_bearer,
-        } => {
-            config::validate_http_url(url)?;
-            let mut headers = HashMap::new();
-            for key in header_keys {
-                if let Some(val) = get_header_secret(&server.id, key) {
-                    let name = HeaderName::from_bytes(key.as_bytes())
-                        .map_err(|e| ConfigError::msg(e.to_string()))?;
-                    let value =
-                        HeaderValue::from_str(&val).map_err(|e| ConfigError::msg(e.to_string()))?;
-                    headers.insert(name, value);
-                }
-            }
-            let mut cfg = StreamableHttpClientTransportConfig::with_uri(url.clone())
-                .custom_headers(headers)
-                .reinit_on_expired_session(true);
-            if *has_bearer {
-                if let Some(token) = get_bearer_secret(&server.id) {
-                    cfg = cfg.auth_header(token);
-                }
-            }
-            let client = reqwest::Client::builder()
-                .redirect(reqwest::redirect::Policy::none())
-                .connect_timeout(Duration::from_secs(10))
-                .read_timeout(Duration::from_secs(60))
-                .build()
-                .map_err(|e| ConfigError::msg(e.to_string()))?;
-            let transport = StreamableHttpClientTransport::with_client(client, cfg);
-            ().serve(transport)
-                .await
-                .map_err(|e| ConfigError::msg(redact(&e.to_string())))
-        }
+            ..
+        } => (false, header_keys, *has_bearer),
+    };
+    if keys.is_empty() && !has_bearer {
+        return Ok((Vec::new(), None));
     }
+    config::reload_secrets()?;
+    let mut found = Vec::new();
+    for key in keys {
+        let value = if env {
+            get_env_secret(id, key)?
+        } else {
+            get_header_secret(id, key)?
+        };
+        found.extend(value.map(|v| (key.clone(), v)));
+    }
+    let bearer = if has_bearer {
+        get_bearer_secret(id)?
+    } else {
+        None
+    };
+    Ok((found, bearer))
+}
+
+/// Inputs: command, args, env secrets. Outputs: RunningService over the child's stdio with only
+/// PATH, HOME and those secrets set.
+async fn connect_stdio(
+    command: &str,
+    args: &[String],
+    env: Vec<(String, String)>,
+) -> Result<RunningService<RoleClient, ()>, ConfigError> {
+    let cmd = Command::new(command).configure(|c| {
+        c.args(args);
+        c.env_clear();
+        if let Ok(path) = std::env::var("PATH") {
+            c.env("PATH", path);
+        }
+        if let Ok(home) = std::env::var("HOME") {
+            c.env("HOME", home);
+        }
+        c.envs(env);
+    });
+    let transport =
+        TokioChildProcess::new(cmd).map_err(|e| ConfigError::msg(redact(&e.to_string())))?;
+    ().serve(transport)
+        .await
+        .map_err(|e| ConfigError::msg(redact(&e.to_string())))
+}
+
+/// Inputs: URL, header secrets, optional bearer. Outputs: RunningService over streamable HTTP
+/// (no redirects, 10s connect / 60s read timeouts).
+async fn connect_http(
+    url: &str,
+    secrets: Vec<(String, String)>,
+    bearer: Option<String>,
+) -> Result<RunningService<RoleClient, ()>, ConfigError> {
+    config::validate_http_url(url)?;
+    let mut headers = HashMap::new();
+    for (key, val) in secrets {
+        let name =
+            HeaderName::from_bytes(key.as_bytes()).map_err(|e| ConfigError::msg(e.to_string()))?;
+        let value = HeaderValue::from_str(&val).map_err(|e| ConfigError::msg(e.to_string()))?;
+        headers.insert(name, value);
+    }
+    let mut cfg = StreamableHttpClientTransportConfig::with_uri(url.to_string())
+        .custom_headers(headers)
+        .reinit_on_expired_session(true);
+    if let Some(token) = bearer {
+        cfg = cfg.auth_header(token);
+    }
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .connect_timeout(Duration::from_secs(10))
+        .read_timeout(Duration::from_secs(60))
+        .build()
+        .map_err(|e| ConfigError::msg(e.to_string()))?;
+    let transport = StreamableHttpClientTransport::with_client(client, cfg);
+    ().serve(transport)
+        .await
+        .map_err(|e| ConfigError::msg(redact(&e.to_string())))
 }
 
 /// Shared pool handle used by gateway and UI commands.
@@ -354,9 +412,12 @@ mod tests {
         let server = expired(&base, "refresh-ok", "rt");
         let tools = ClientPool::new().list_tools(&server).await.unwrap();
         assert_eq!(tools[0].name, "ping");
-        assert_eq!(get_bearer_secret(&server.id).as_deref(), Some("new"));
         assert_eq!(
-            config::get_oauth_refresh(&server.id).as_deref(),
+            get_bearer_secret(&server.id).unwrap().as_deref(),
+            Some("new")
+        );
+        assert_eq!(
+            config::get_oauth_refresh(&server.id).unwrap().as_deref(),
             Some("rt2")
         ); // rotated
 
@@ -367,5 +428,23 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(err.contains("Fake session expired; sign in again"), "{err}");
+    }
+
+    #[tokio::test]
+    async fn silent_stdio_server_times_out_instead_of_hanging() {
+        let transport = McpTransport::Stdio {
+            command: "sleep".into(),
+            args: vec!["60".into()],
+            env_keys: vec![],
+        };
+        let server = McpServer {
+            id: "silent".into(),
+            name: "Silent".into(),
+            enabled: true,
+            transport,
+        };
+        let err = connect(&server, Duration::from_millis(300)).await.err();
+        let err = err.map(|e| e.to_string()).unwrap_or_default();
+        assert_eq!(err, "Silent did not finish connecting within 300ms");
     }
 }

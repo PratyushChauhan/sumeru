@@ -73,7 +73,7 @@ export async function runDoctor() {
   }
 
   const cfg = configDir();
-  let cfgState = "missing";
+  let cfgState;
   try {
     fs.mkdirSync(cfg, { recursive: true });
     fs.accessSync(cfg, fs.constants.W_OK);
