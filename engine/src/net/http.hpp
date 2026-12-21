@@ -22,9 +22,9 @@ using Headers = std::vector<std::pair<std::string, std::string>>;
 
 struct HttpRequest {
   boost::beast::http::verb method = boost::beast::http::verb::get;
-  std::string url;
-  Headers headers;  ///< sent as given (Host, Content-Length and User-Agent are added)
-  std::string body;
+  std::string url{};
+  Headers headers{};  ///< sent as given (Host, Content-Length and User-Agent are added)
+  std::string body{};
   std::chrono::milliseconds connect_timeout{std::chrono::seconds{10}};
   std::chrono::milliseconds timeout{std::chrono::seconds{60}};  ///< whole exchange, or between stream chunks
   std::size_t max_body = std::size_t{16} << 20U;               ///< larger bodies fail
@@ -32,8 +32,8 @@ struct HttpRequest {
 
 struct HttpResponse {
   unsigned status = 0;
-  Headers headers;
-  std::string body;
+  Headers headers{};
+  std::string body{};
 
   /// @param name header name, any case. @return its first value, if present.
   [[nodiscard]] std::optional<std::string> header(std::string_view name) const;
