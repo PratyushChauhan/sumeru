@@ -1,19 +1,23 @@
 #!/usr/bin/env bash
-# Inputs: [out-dir] (default dist-macos). Needs Rust targets aarch64/x86_64-apple-darwin + Swift 5.10+.
-# Outputs: <out>/Sumeru.app (universal SwiftUI shell + headless Rust engine, ad-hoc signed)
+# Inputs: [out-dir] (default dist-macos); SUMERU_CMAKE_ARGS (extra CMake flags, e.g. offline
+# FETCHCONTENT_SOURCE_DIR_*). Needs CMake 3.25+, Ninja, clang (C++23) and Swift 5.10+.
+# Outputs: <out>/Sumeru.app (universal SwiftUI shell + C++ engine, ad-hoc signed)
 #          and <out>/sumeru_<version>_universal.dmg, plus <out>/sumeru (universal engine) for CLI assets.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 OUT="${1:-dist-macos}"
-VERSION=$(jq -r .version src-tauri/tauri.conf.json)
+VERSION=$(jq -r .version package.json)
 APP="$OUT/Sumeru.app"
 rm -rf "$APP" && mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Helpers" "$APP/Contents/Resources/marketplace" "$APP/Contents/Library/LaunchAgents"
 
-# Headless Rust engine (no Tauri/WebKit), both arches.
-for t in aarch64-apple-darwin x86_64-apple-darwin; do
-  cargo build --release --no-default-features --manifest-path src-tauri/Cargo.toml --target "$t"
+# C++ engine, one build per arch (each links its own static OpenSSL), then one universal binary.
+for a in arm64 x86_64; do
+  # shellcheck disable=SC2086 # SUMERU_CMAKE_ARGS holds several flags
+  cmake -S . -B "build-release-$a" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="$a" \
+    -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 -DSUMERU_LINT=OFF -DSUMERU_BUNDLED_OPENSSL=ON ${SUMERU_CMAKE_ARGS:-}
+  cmake --build "build-release-$a" --target sumeru
 done
-lipo -create -output "$OUT/sumeru" src-tauri/target/{aarch64,x86_64}-apple-darwin/release/sumeru
+lipo -create -output "$OUT/sumeru" build-release-{arm64,x86_64}/engine/sumeru
 strip "$OUT/sumeru"
 cp "$OUT/sumeru" "$APP/Contents/Helpers/sumeru"
 

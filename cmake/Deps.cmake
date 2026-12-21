@@ -5,6 +5,15 @@ include_guard(GLOBAL)
 include(FetchContent)
 
 set(BOOST_INCLUDE_LIBRARIES asio beast process url)
+if(CMAKE_OSX_ARCHITECTURES MATCHES "^(arm64|x86_64)$")
+  # Cross builds (one arch per build, see OpenSSL.cmake): Boost.Context must assemble for the target.
+  set(BOOST_CONTEXT_ARCHITECTURE "${CMAKE_OSX_ARCHITECTURES}" CACHE STRING "" FORCE)
+  if(CMAKE_OSX_ARCHITECTURES STREQUAL "x86_64")
+    set(BOOST_CONTEXT_ABI sysv CACHE STRING "" FORCE)
+  else()
+    set(BOOST_CONTEXT_ABI aapcs CACHE STRING "" FORCE)
+  endif()
+endif()
 set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(boost SYSTEM EXCLUDE_FROM_ALL
   URL https://github.com/boostorg/boost/releases/download/boost-1.93.0/boost-1.93.0-cmake.tar.xz
@@ -16,4 +25,4 @@ FetchContent_Declare(doctest SYSTEM EXCLUDE_FROM_ALL
   URL https://github.com/doctest/doctest/archive/refs/tags/v2.5.3.tar.gz
   URL_HASH SHA256=174ebc4e769928959614789c5b4e9c3d0a0f81a62bb608756b127bfebfb21331)
 FetchContent_MakeAvailable(boost glaze doctest)
-find_package(OpenSSL 3 REQUIRED)
+include(${CMAKE_CURRENT_LIST_DIR}/OpenSSL.cmake)
