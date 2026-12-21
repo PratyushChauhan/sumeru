@@ -15,10 +15,11 @@ Result<std::unique_ptr<App>> App::create(asio::io_context& ctx, std::filesystem:
 
 App::App(asio::io_context& io, std::filesystem::path config_path, SecretBackend backend, AppConfig initial)
     : ctx{io},
+      sign_ins{io.get_executor()},
       dir{std::move(config_path)},
       secrets{backend, dir},
       http{io.get_executor()},
-      services{io.get_executor(), workers, secrets, http},
+      services{io.get_executor(), workers, secrets, http, sign_ins},
       config{std::move(initial)},
       pool{services},
       lifecycle{io.get_executor()},

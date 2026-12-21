@@ -44,6 +44,7 @@ class App {
 
   asio::io_context& ctx;
   asio::thread_pool workers{4};
+  AsyncMutex sign_ins;  ///< one browser OAuth sign-in at a time
   std::filesystem::path dir;
   Secrets secrets;
   HttpClient http;
