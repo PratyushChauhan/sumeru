@@ -51,7 +51,7 @@ jobs:
         run: |
           pip install -r cmake/requirements.txt
           sudo apt-get update
-          sudo apt-get install -y clang-20 pkg-config libssl-dev libsecret-1-dev libwebkit2gtk-4.1-dev \
+          sudo apt-get install -y clang-20 libclang-rt-20-dev pkg-config libssl-dev libsecret-1-dev libwebkit2gtk-4.1-dev \
             libayatana-appindicator3-dev dpkg-dev rpm file patchelf desktop-file-utils squashfs-tools xvfb
 
       - run: npm ci

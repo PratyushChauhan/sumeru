@@ -122,6 +122,7 @@ int main(int argc, char** argv) {
   std::error_code ec;
   const auto gui = std::filesystem::read_symlink("/proc/self/exe", ec).parent_path() / "sumeru-gui";
   if (!ec && std::filesystem::exists(gui, ec)) {
+    // NOLINTNEXTLINE(clang-analyzer-optin.taint.GenericTaint) -- passes our own argv on to our own sibling binary
     execv(gui.c_str(), argv);
     log_error("gui", "can't start " + gui.string() + ": " + std::system_category().message(errno));
     return 1;

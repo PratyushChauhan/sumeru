@@ -73,8 +73,10 @@ Table attributes(const std::string& service, const std::string& account) {
 /// @param service connected service. @param attrs search attributes. @return every matching item,
 /// unlocked (prompting if needed) with its secret loaded; or the search error.
 Result<Items> search(SecretService* service, GHashTable* attrs) {
+  constexpr auto kFlags = static_cast<unsigned>(SECRET_SEARCH_ALL) | static_cast<unsigned>(SECRET_SEARCH_UNLOCK) |
+                         static_cast<unsigned>(SECRET_SEARCH_LOAD_SECRETS);
   // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange) -- GLib flags enums are bitmasks
-  const auto flags = static_cast<SecretSearchFlags>(SECRET_SEARCH_ALL | SECRET_SEARCH_UNLOCK | SECRET_SEARCH_LOAD_SECRETS);
+  const auto flags = static_cast<SecretSearchFlags>(kFlags);
   GError* err = nullptr;
   Items items{secret_service_search_sync(service, nullptr, attrs, flags, nullptr, &err)};
   if (err != nullptr) {

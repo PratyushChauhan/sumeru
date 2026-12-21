@@ -7,7 +7,7 @@
 # CI needs these apt packages:
 #   clang-20 clang-tidy-20 cppcheck ninja-build pkg-config libssl-dev libsecret-1-dev libwebkit2gtk-4.1-dev
 #   libayatana-appindicator3-dev dpkg-dev rpm file patchelf desktop-file-utils squashfs-tools python3
-#   (python3 runs the GUI tests' fake engine; xvfb too for screenshots of the GUI)
+#   (libclang-rt-20-dev for -DSUMERU_SANITIZE=ON test builds; python3 runs the GUI tests' fake engine; xvfb too for screenshots of the GUI)
 # plus CMake >= 3.31 (glaze 9 needs it; Ubuntu 24.04 ships 3.28: `pip install -r cmake/requirements.txt`) and
 # Node.js 20+ (`npm ci`). Ubuntu 24.04's clang 18 lacks std::expected with libstdc++ 13: use
 # clang 20 (CXX=clang++-20 and clang-tidy-20 as clang-tidy).
