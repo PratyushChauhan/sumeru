@@ -9,6 +9,12 @@ target_link_libraries(sumeru_engine PUBLIC
 if(APPLE)
   target_link_libraries(sumeru_engine PUBLIC "-framework Security" "-framework CoreFoundation")
 endif()
+if(NOT APPLE)
+  # Secret Service client for the keychain (config/keychain_linux.cpp).
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(LIBSECRET REQUIRED IMPORTED_TARGET libsecret-1)
+  target_link_libraries(sumeru_engine PUBLIC PkgConfig::LIBSECRET)
+endif()
 sumeru_strict(sumeru_engine)
 
 add_executable(sumeru src/main.cpp)

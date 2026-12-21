@@ -1,6 +1,6 @@
 # AppImage on Hyprland (1.5× scaling)
 
-Tauri AppImages force `GDK_BACKEND=x11` (Wayland crashes). On Hyprland with **1.5×** monitor scaling that often looks soft unless XWayland is integer-scaled and GDK renders at 2× with DPI adjusted back to ~1.5.
+0.4.x AppImages (the Tauri app) force `GDK_BACKEND=x11` (Wayland crashes); later releases run on Wayland natively, so try without this wrapper first. On Hyprland with **1.5×** monitor scaling that often looks soft unless XWayland is integer-scaled and GDK renders at 2× with DPI adjusted back to ~1.5.
 
 ## Hyprland
 
@@ -20,7 +20,7 @@ Save as `~/bin/sumeru` (or any path on your `PATH`), set the AppImage path, then
 
 ```bash
 #!/usr/bin/env bash
-# Sumeru AppImage forces GDK_BACKEND=x11 (Wayland crashes).
+# Sumeru 0.4.x AppImages force GDK_BACKEND=x11 (Wayland crashes).
 # On Hyprland 1.5x scaling that looks soft unless XWayland force_zero_scaling
 # is on and we render at integer 2x with DPI adjusted to ~1.5.
 set -euo pipefail

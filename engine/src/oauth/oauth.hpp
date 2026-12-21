@@ -47,10 +47,12 @@ struct AuthorizeRequest {
 };
 
 /// One browser sign-in at a time (later calls wait). Stops, closing the callback listener, when
-/// its coroutine is cancelled (the CLI hung up) or after 300 s.
+/// its coroutine is cancelled (the CLI hung up) or after 300 s. It turns the calling coroutine's
+/// throw_if_cancelled off and leaves it off: with exceptions off a cancelled caller would otherwise
+/// abort at its next co_await.
 /// @param services app services. @param request what to sign in to. @param sign_in receives the
 /// authorize URL when not null. @return ok after the access token is stored as the bearer and any
-/// refresh token and client are saved.
+/// refresh token and client are saved; "sign-in cancelled" when cancelled.
 Task<Status> authorize(Services& services, AuthorizeRequest request, SignInChannel* sign_in);
 
 /// @param services app services. @param url MCP URL. @param mcp_id MCP id.

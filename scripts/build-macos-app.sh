@@ -31,7 +31,7 @@ strip "$APP/Contents/MacOS/Sumeru"
 
 sed "s/__VERSION__/$VERSION/g" macos/Resources/Info.plist > "$APP/Contents/Info.plist"
 cp macos/Resources/com.sumeru.app.login.plist "$APP/Contents/Library/LaunchAgents/"
-cp src-tauri/icons/icon.icns "$APP/Contents/Resources/icon.icns"
+cp macos/Resources/icon.icns "$APP/Contents/Resources/icon.icns"
 cp src/lib/marketplace.json "$APP/Contents/Resources/"
 cp src/assets/marketplace/* "$APP/Contents/Resources/marketplace/"
 

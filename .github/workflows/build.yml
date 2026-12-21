@@ -4,77 +4,73 @@ on:
   pull_request:
   workflow_dispatch:
 
-jobs:
-  build:
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: macos-latest
-            artifact: macos-universal
-          - platform: ubuntu-22.04
-            args: ""
-            artifact: linux-x64
+permissions:
+  contents: read
 
-    runs-on: ${{ matrix.platform }}
+jobs:
+  macos:
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Linux dependencies
-        if: matrix.platform == 'ubuntu-22.04'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -r cmake/requirements.txt
+
+      - name: Engine (lint, ASan/UBSan, zero warnings) and tests
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+          cmake -S . -B build -G Ninja -DSUMERU_SANITIZE=ON -DOPENSSL_ROOT_DIR="$(brew --prefix openssl@3)"
+          cmake --build build
+          ctest --test-dir build --output-on-failure
+
+      - name: Swift tests and the universal app
+        run: scripts/test-macos.sh && scripts/build-macos-app.sh dist-macos
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sumeru-macos-universal
+          path: dist-macos/*.dmg
+
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
           node-version: lts/*
           cache: npm
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
         with:
-          components: clippy
-          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          python-version: "3.12"
 
-      - uses: swatinem/rust-cache@v2
-        with:
-          workspaces: "./src-tauri -> target"
+      - name: Install dependencies (see scripts/build-linux.sh)
+        run: |
+          pip install -r cmake/requirements.txt
+          sudo apt-get update
+          sudo apt-get install -y clang-20 pkg-config libssl-dev libsecret-1-dev libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev dpkg-dev rpm file patchelf desktop-file-utils squashfs-tools xvfb
 
       - run: npm ci
 
-      - name: Lint and test (zero warnings)
-        run: npm run lint && npm test && mkdir -p src-tauri/resources/docs && cd src-tauri && cargo clippy --all-targets -- -D warnings && cargo test
+      - name: UI lint and tests (zero warnings)
+        run: npm run lint && npm test && npm run build && npm run docs:build
 
-      - name: Build the native macOS app and run Swift tests
-        if: matrix.platform == 'macos-latest'
+      - name: Engine and desktop host (lint, ASan/UBSan, zero warnings) and tests
         run: |
-          scripts/test-macos.sh
-          scripts/build-macos-app.sh dist-macos
+          cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++-20 -DSUMERU_SANITIZE=ON
+          cmake --build build
+          ctest --test-dir build --output-on-failure -E gui_test
+          # GLib keeps some allocations for the process lifetime on purpose.
+          ASAN_OPTIONS=detect_leaks=0 xvfb-run -a ctest --test-dir build --output-on-failure -R gui_test
 
-      - uses: tauri-apps/tauri-action@v1
-        if: matrix.platform == 'ubuntu-22.04'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Package .deb, .rpm and AppImage
+        run: CXX=clang++-20 SKIP_WEB=1 CMAKE_ARGS=-DSUMERU_LINT=OFF scripts/build-linux.sh
+
+      - uses: actions/upload-artifact@v4
         with:
-          args: ${{ matrix.args }}
-          uploadWorkflowArtifacts: false
-
-      - name: Strip bundled Wayland libs from AppImage
-        if: matrix.platform == 'ubuntu-22.04'
-        run: |
-          sudo apt-get install -y libfuse2 || true
-          chmod +x scripts/strip-appimage-wayland.sh
-          ./scripts/strip-appimage-wayland.sh src-tauri/target/release/bundle/appimage
-
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: sumeru-${{ matrix.artifact }}
-          path: |
-            dist-macos/*.dmg
-            src-tauri/target/**/release/bundle/**
-            src-tauri/target/**/release/sumeru
-            src-tauri/target/**/release/sumeru.exe
-          if-no-files-found: warn
+          name: sumeru-linux-x64
+          path: dist-linux/*

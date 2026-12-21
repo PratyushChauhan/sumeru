@@ -1,0 +1,6 @@
+# Pinned C++ build and lint tools (pip install -r cmake/requirements.txt): CI and local builds
+# use the same clang-tidy 23 and Cppcheck 2.22 (the cppcheck wheel 1.5.3 ships 2.22).
+clang-tidy==23.1.8
+cppcheck==1.5.3
+cmake==4.5.1
+ninja==1.13.2

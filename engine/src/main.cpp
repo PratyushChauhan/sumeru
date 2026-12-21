@@ -18,6 +18,10 @@
 #include <system_error>
 #include <tuple>
 #include <vector>
+#if defined(__linux__)
+#include <cerrno>
+#include <unistd.h>
+#endif
 
 namespace {
 
@@ -112,6 +116,17 @@ int main(int argc, char** argv) {
   if (!args.empty() && args.front() == "engine") {
     run_engine(backend);
   }
+#if defined(__linux__)
+  // No recognized command opens the desktop app (Rust's default): exec the sibling `sumeru-gui`
+  // with the same arguments (e.g. `--hidden`). Headless installs have none and print the usage.
+  std::error_code ec;
+  const auto gui = std::filesystem::read_symlink("/proc/self/exe", ec).parent_path() / "sumeru-gui";
+  if (!ec && std::filesystem::exists(gui, ec)) {
+    execv(gui.c_str(), argv);
+    log_error("gui", "can't start " + gui.string() + ": " + std::system_category().message(errno));
+    return 1;
+  }
+#endif
   log_error("usage", "run `sumeru mcp-stdio`, `sumeru servers`, `sumeru keys` or `sumeru engine`");
   return 2;
 }

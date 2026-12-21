@@ -10,7 +10,6 @@ export default defineConfig({
   // Local/app: `/`. GitHub Pages project site: `DOCS_BASE=/sumeru/`.
   base,
   srcDir: ".",
-  outDir: "../src-tauri/resources/docs",
   cleanUrls: true,
   appearance: "dark",
   head: [
