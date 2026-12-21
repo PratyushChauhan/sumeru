@@ -1,0 +1,53 @@
+{
+  "servers": [
+    {
+      "id": "a",
+      "name": "Alpha",
+      "enabled": true,
+      "transport": {
+        "kind": "stdio",
+        "command": "/bin/true",
+        "args": [],
+        "env_keys": []
+      }
+    },
+    {
+      "id": "b",
+      "name": "Beta",
+      "enabled": true,
+      "transport": {
+        "kind": "http",
+        "url": "http://127.0.0.1:9/mcp",
+        "header_keys": [],
+        "has_bearer": false
+      }
+    },
+    {
+      "id": "off",
+      "name": "Off",
+      "enabled": false,
+      "transport": {
+        "kind": "stdio",
+        "command": "/bin/true",
+        "args": [],
+        "env_keys": []
+      }
+    }
+  ],
+  "keys": [
+    {
+      "id": "default",
+      "name": "Default",
+      "mode": "exclude",
+      "mcp_ids": []
+    },
+    {
+      "id": "scoped",
+      "name": "Scoped",
+      "mode": "include",
+      "mcp_ids": [
+        "a"
+      ]
+    }
+  ]
+}
