@@ -5,10 +5,10 @@
 # Runs on x86_64 or aarch64; build on the oldest distro you support (CI: ubuntu-24.04).
 #
 # CI needs these apt packages:
-#   clang-20 clang-tidy-20 cppcheck ninja-build pkg-config libssl-dev libwebkit2gtk-4.1-dev
+#   clang-20 clang-tidy-20 cppcheck ninja-build pkg-config libssl-dev libsecret-1-dev libwebkit2gtk-4.1-dev
 #   libayatana-appindicator3-dev dpkg-dev rpm file patchelf desktop-file-utils squashfs-tools python3
 #   (python3 runs the GUI tests' fake engine; xvfb too for screenshots of the GUI)
-# plus CMake >= 3.31 (glaze 9 needs it; Ubuntu 24.04 ships 3.28: `pip install cmake==3.31.6`) and
+# plus CMake >= 3.31 (glaze 9 needs it; Ubuntu 24.04 ships 3.28: `pip install -r cmake/requirements.txt`) and
 # Node.js 20+ (`npm ci`). Ubuntu 24.04's clang 18 lacks std::expected with libstdc++ 13: use
 # clang 20 (CXX=clang++-20 and clang-tidy-20 as clang-tidy).
 #
@@ -25,7 +25,7 @@ cd "$ROOT"
 if [[ "${SKIP_WEB:-}" != 1 ]]; then
   npm ci
   npm run build
-  npx vitepress build docs --outDir "$ROOT/docs/.vitepress/dist"  # ignored by git and ESLint
+  npm run docs:build  # to docs/.vitepress/dist, ignored by git and ESLint
 fi
 
 # shellcheck disable=SC2086 # CMAKE_ARGS is a list of arguments
@@ -96,9 +96,12 @@ DEPLOY_GTK_VERSION=3 APPIMAGE_EXTRACT_AND_RUN=1 PATH="$TOOLS:$PATH" "$TOOLS/linu
   --icon-file "$APPDIR/usr/share/icons/hicolor/256x256/apps/sumeru.png"
 find "$APPDIR" -name 'libwebkit2gtk-4.1.so*' -type f -exec sed -i -e 's|/usr|././|g' {} +
 # linuxdeploy gives every ELF file under usr/lib the RUNPATH $ORIGIN; the nested ones need usr/lib.
-patchelf --set-rpath '$ORIGIN/..' "$APPDIR/usr/lib/sumeru/sumeru" "$APPDIR/usr/lib/sumeru/sumeru-gui"
-find "$APPDIR$WEBKIT_DIR" -maxdepth 1 -type f -name 'WebKit*Process' -exec patchelf --set-rpath '$ORIGIN/../..' {} +
-patchelf --set-rpath '$ORIGIN/../../..' "$APPDIR$WEBKIT_DIR/injected-bundle/libwebkit2gtkinjectedbundle.so"
+# shellcheck disable=SC2016 # $ORIGIN is for the loader, not the shell
+{
+  patchelf --set-rpath '$ORIGIN/..' "$APPDIR/usr/lib/sumeru/sumeru" "$APPDIR/usr/lib/sumeru/sumeru-gui"
+  find "$APPDIR$WEBKIT_DIR" -maxdepth 1 -type f -name 'WebKit*Process' -exec patchelf --set-rpath '$ORIGIN/../..' {} +
+  patchelf --set-rpath '$ORIGIN/../../..' "$APPDIR$WEBKIT_DIR/injected-bundle/libwebkit2gtkinjectedbundle.so"
+}
 # Host libwayland must load, not a bundled copy: older copies break WebKit's EGL on newer Wayland
 # compositors (EGL_BAD_PARAMETER). This replaces the Tauri app's LD_PRELOAD re-exec.
 find "$APPDIR" -name 'libwayland-*.so*' -delete

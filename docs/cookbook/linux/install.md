@@ -7,7 +7,7 @@ From a [GitHub Release](https://github.com/PratyushChauhan/sumeru/releases), pic
 | `*_amd64.AppImage` | `chmod +x` and run |
 | `*_amd64.deb` | `sudo dpkg -i …` (Debian/Ubuntu) |
 | `*.x86_64.rpm` | `sudo rpm -i …` or distro equivalent |
-| `*_x64.app.tar.gz` | extract and run/`cp` to `~/.local/bin` |
+| `sumeru-v*-linux-x64` | CLI and engine only (no UI): `chmod +x` and put on your `PATH` |
 
 Skip `aarch64` / `.dmg` assets on x86_64 Linux.
 

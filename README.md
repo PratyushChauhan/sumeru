@@ -15,7 +15,7 @@ Formerly **funnelit**. Local desktop MCP funnel. Add N upstream MCP servers (std
   <img src="docs/public/images/macos-marketplace.png" alt="Native macOS app: Marketplace grid with Install and Add Account buttons" width="420" />
 </p>
 
-<p align="center"><sub>Native SwiftUI app on macOS · the Tauri app on Linux (<a href="docs/public/images/configure.png">screenshot</a>)</sub></p>
+<p align="center"><sub>Native SwiftUI app on macOS · the Svelte app on Linux (<a href="docs/public/images/configure.png">screenshot</a>)</sub></p>
 
 ## Install
 
@@ -25,24 +25,29 @@ Formerly **funnelit**. Local desktop MCP funnel. Add N upstream MCP servers (std
 
 ## Develop
 
-One Rust core, two UIs:
+One C++ engine, two UIs:
 
-- **Engine** (`src-tauri/`): the gateway, OAuth, keychain, and every app command in `src-tauri/src/api.rs` (`dispatch`). `sumeru engine` serves those commands as JSON lines on stdin/stdout; `cargo build --no-default-features` builds it headless (no Tauri/WebKit).
-- **macOS** (`macos/`): native SwiftUI menu-bar app (SwiftPM, builds with the Command Line Tools) that bundles the headless engine in `Contents/Helpers` and drives it over pipes.
-- **Linux** (`src/`): Svelte 5 + Vite + [shadcn-svelte](https://www.shadcn-svelte.com/) in Tauri, calling the same commands through one `api` command.
+- **Engine** (`engine/`, C++23): the gateway, OAuth, keychain, and every app command in `engine/src/api/` (`dispatch`). `sumeru engine` serves those commands as JSON lines on stdin/stdout.
+- **macOS** (`macos/`): native SwiftUI menu-bar app (SwiftPM, builds with the Command Line Tools) that bundles the engine in `Contents/Helpers` and drives it over pipes.
+- **Linux** (`src/` + `linux/`): Svelte 5 + Vite + [shadcn-svelte](https://www.shadcn-svelte.com/) in a small C++ WebKitGTK host (`sumeru-gui`) that forwards the same commands to `sumeru engine`.
+
+The C++ build needs CMake, Ninja, clang with C++23 (Apple clang 17+ or clang 20+), OpenSSL 3, and the pinned clang-tidy and cppcheck that run on every compile ([`AGENTS.md`](AGENTS.md)):
 
 ```bash
+pip install -r cmake/requirements.txt   # clang-tidy, cppcheck, cmake, ninja (use a venv)
+cmake -S . -B build -G Ninja -DSUMERU_SANITIZE=ON   # macOS: add -DOPENSSL_ROOT_DIR="$(brew --prefix openssl@3)"
+cmake --build build && ctest --test-dir build       # engine (and the Linux host) + tests
 npm install
 npm run build:macos   # macOS: dist-macos/Sumeru.app + universal DMG
 npm run test:macos    # Swift tests
-npm run tauri dev     # Linux UI (or the Tauri UI on any desktop)
+scripts/build-linux.sh   # Linux: dist-linux/ .deb, .rpm and AppImage (needs listed in the script)
 npm run lint          # ESLint + svelte-check (zero warnings)
-npm test              # JS tests; Rust (in src-tauri): cargo test && cargo clippy --all-targets -- -D warnings
+npm test              # JS tests
 ```
 
 CI:
-- PRs / manual: `.github/workflows/build.yml` runs `npm run lint`, `npm test`, `cargo test` and `cargo clippy --all-targets -- -D warnings` (zero warnings) on macOS and Linux, then uploads installers as workflow artifacts
-- Push to `main`: `.github/workflows/release.yml` builds the native macOS app (`scripts/build-macos-app.sh`: SwiftUI shell in `macos/` + headless Rust engine, one ad-hoc signed universal DMG) and the Linux Tauri app, and publishes them to a [GitHub Release](https://github.com/PratyushChauhan/sumeru/releases) tagged `v__VERSION__` from `tauri.conf.json` (currently `v0.4.6`). Re-pushes with the same version update that release’s assets. Releases also include portable CLI binaries (`sumeru-v*-linux-x64`, `darwin-arm64`, `darwin-x64`) plus `.sha256` checksums. The workflow also publishes the [`sumeru-mcp`](packages/cli) npm package through npm trusted publishing (GitHub OIDC, no token secret), skipping versions already on npm.
+- PRs / manual: `.github/workflows/build.yml` builds the engine with clang-tidy, cppcheck, ASan and UBSan (zero warnings) and runs its tests on macOS and Linux, runs `npm run lint`, `npm test` and the Swift tests, then uploads the DMG and Linux packages as workflow artifacts
+- Push to `main`: `.github/workflows/release.yml` builds the native macOS app (`scripts/build-macos-app.sh`: SwiftUI shell in `macos/` + C++ engine, one ad-hoc signed universal DMG) and the Linux packages (`scripts/build-linux.sh`), and publishes them to a [GitHub Release](https://github.com/PratyushChauhan/sumeru/releases) tagged `v<version>` from `package.json` (currently `v0.4.6`). Re-pushes with the same version update that release’s assets. Releases also include portable CLI binaries (`sumeru-v*-linux-x64`, `darwin-arm64`, `darwin-x64`) plus `.sha256` checksums. The workflow also publishes the [`sumeru-mcp`](packages/cli) npm package through npm trusted publishing (GitHub OIDC, no token secret), skipping versions already on npm.
 - Bump release version in all package files: `npm run version:bump -- patch` (or `minor` / `major` / `0.2.12`)
 
 ## npm CLI

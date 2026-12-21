@@ -6,7 +6,7 @@ If the Linux AppImage exits immediately with:
 Could not create default EGL display: EGL_BAD_PARAMETER. Aborting...
 ```
 
-you are hitting a known Tauri AppImage + Wayland mismatch: the bundle can load an older `libwayland-client` that breaks WebKit EGL init.
+you are running a 0.4.x AppImage (the Tauri app): the bundle can load an older `libwayland-client` that breaks WebKit EGL init. Later AppImages ship without their own `libwayland-*`, so the host's copy always loads; update first.
 
 ## Quick workaround
 
@@ -28,8 +28,8 @@ GDK_BACKEND=x11 ./sumeru_*.AppImage
 
 ## Alternatives
 
-- Use the `.deb` / `.rpm` / portable `x64.app.tar.gz` from the same release
-- Prefer a Sumeru build that re-execs with the host Wayland client on AppImage + Wayland (included in current `dev`)
+- Use the `.deb` / `.rpm` from the same release (they use the system libraries)
+- Update to a release after 0.4.x (no bundled Wayland libraries)
 
 ## Hyprland + fractional scaling
 

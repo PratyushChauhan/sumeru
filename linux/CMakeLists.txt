@@ -5,7 +5,7 @@ pkg_check_modules(SUMERU_GTK REQUIRED IMPORTED_TARGET
   webkit2gtk-4.1 libsoup-3.0 ayatana-appindicator3-0.1 gio-unix-2.0)
 set(SUMERU_GUI_DIST "${CMAKE_SOURCE_DIR}/dist" CACHE PATH "Built Svelte UI (npm run build)")
 set(SUMERU_GUI_DOCS "${CMAKE_SOURCE_DIR}/docs/.vitepress/dist" CACHE PATH
-  "Built VitePress docs (vitepress build docs --outDir docs/.vitepress/dist)")
+  "Built VitePress docs (npm run docs:build)")
 
 add_library(sumeru_gui_core STATIC src/files.cpp src/engine_link.cpp)
 target_include_directories(sumeru_gui_core PUBLIC src)

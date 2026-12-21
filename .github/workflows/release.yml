@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  # Create the release once, so the Linux (Tauri) and macOS (native) jobs upload in parallel.
+  # Create the release once, so the Linux and macOS jobs upload in parallel.
   create-release:
     permissions:
       contents: write
@@ -19,7 +19,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${{ github.ref_type == 'tag' && github.ref_name || '' }}"
-          [ -n "$TAG" ] || TAG="v$(jq -r .version src-tauri/tauri.conf.json)"
+          [ -n "$TAG" ] || TAG="v$(jq -r .version package.json)"
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "sumeru $TAG" \
             --notes "Desktop builds and portable CLI binaries for macOS and Linux."
 
@@ -31,80 +31,62 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Native SwiftUI app + headless universal engine (scripts/build-macos-app.sh).
+          # Native SwiftUI app + universal C++ engine (scripts/build-macos-app.sh).
           - platform: macos-latest
             binary: dist-macos/sumeru
             cli_suffixes: darwin-arm64 darwin-x64
-          - platform: ubuntu-22.04
-            args: ""
-            binary: src-tauri/target/release/sumeru
+          # Svelte UI in the C++ WebKitGTK host + engine (scripts/build-linux.sh).
+          - platform: ubuntu-24.04
+            binary: build-linux-release/engine/sumeru
             cli_suffixes: linux-x64
 
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Linux dependencies
-        if: matrix.platform == 'ubuntu-22.04'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
-
       - uses: actions/setup-node@v4
         with:
           node-version: lts/*
           cache: npm
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
         with:
-          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          python-version: "3.12"
 
-      - uses: swatinem/rust-cache@v2
-        with:
-          workspaces: "./src-tauri -> target"
+      - name: Install build tools
+        run: pip install -r cmake/requirements.txt
 
-      - run: npm ci
-        if: matrix.platform == 'ubuntu-22.04'
+      - name: Install Linux dependencies (see scripts/build-linux.sh)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-20 pkg-config libsecret-1-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
+            dpkg-dev rpm file patchelf desktop-file-utils squashfs-tools
 
       - name: Build and upload the native macOS app
-        if: matrix.platform == 'macos-latest'
+        if: runner.os == 'macOS'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           scripts/build-macos-app.sh dist-macos
-          gh release upload "v$(jq -r .version src-tauri/tauri.conf.json)" dist-macos/sumeru_*_universal.dmg --clobber
+          gh release upload "v$(jq -r .version package.json)" dist-macos/sumeru_*_universal.dmg --clobber
 
-      - uses: tauri-apps/tauri-action@v1
-        if: matrix.platform == 'ubuntu-22.04'
+      - name: Build and upload the Linux packages
+        if: runner.os == 'Linux'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tagName: ${{ github.ref_type == 'tag' && github.ref_name || 'v__VERSION__' }}
-          releaseName: sumeru ${{ github.ref_type == 'tag' && github.ref_name || 'v__VERSION__' }}
-          releaseBody: Desktop builds and portable CLI binaries for macOS and Linux.
-          releaseDraft: false
-          prerelease: false
-          args: ${{ matrix.args }}
-
-      - name: Strip bundled Wayland libs from AppImage
-        if: matrix.platform == 'ubuntu-22.04'
+          CXX: clang++-20
+          CMAKE_ARGS: -DSUMERU_LINT=OFF -DSUMERU_BUNDLED_OPENSSL=ON
         run: |
-          sudo apt-get install -y libfuse2 || true
-          chmod +x scripts/strip-appimage-wayland.sh
-          ./scripts/strip-appimage-wayland.sh src-tauri/target/release/bundle/appimage
-          VERSION=$(jq -r .version src-tauri/tauri.conf.json)
-          TAG="v${VERSION}"
-          APPIMAGE=$(ls src-tauri/target/release/bundle/appimage/*.AppImage | head -n1)
-          gh release upload "${TAG}" "${APPIMAGE}" --clobber
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          scripts/build-linux.sh
+          gh release upload "v$(jq -r .version package.json)" dist-linux/* --clobber
 
       - name: Upload portable CLI binaries
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          VERSION=$(jq -r .version src-tauri/tauri.conf.json)
+          VERSION=$(jq -r .version package.json)
           BIN="$PWD/${{ matrix.binary }}"
           mkdir -p dist-cli && cd dist-cli
           # macOS builds one universal binary; split it so npm users download only their arch.
@@ -138,7 +120,7 @@ jobs:
 
       - name: Sync CLI package version
         run: |
-          VERSION=$(jq -r .version src-tauri/tauri.conf.json)
+          VERSION=$(jq -r .version package.json)
           jq --arg v "$VERSION" '.version = $v' packages/cli/package.json > packages/cli/package.json.tmp
           mv packages/cli/package.json.tmp packages/cli/package.json
 
