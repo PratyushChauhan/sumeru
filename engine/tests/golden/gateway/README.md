@@ -27,9 +27,9 @@ Tokens are stored as `${DEFAULT}` and `${SCOPED}`. The test substitutes its own 
 - The `Date` header value (stored as `<volatile>`). The header itself must be present.
 - `serverInfo.version`: the test substitutes the C++ `kVersion` for the recorded `0.4.6`.
 - The case of the hex chunk size in the SSE stream (`D` from hyper, `d` from Beast).
-- Cases marked `needs_pool`: their answers come from upstream MCPs, so they wait for the pool
-  port. `list_mcp_tools_unreachable` also carries reqwest/rmcp error text that the C++ pool won't
-  reproduce word for word.
+- Cases marked `needs_pool` get their answers from upstream MCPs: the test points `a` at
+  `capture/upstream.py` as the capture did. `list_mcp_tools_unreachable` carries reqwest/rmcp error
+  text that the C++ pool doesn't reproduce word for word, so only its prefix is checked.
 - In `stdio.json`, `stderr` (Rust prints `Debug` dumps of the rejected message) and the
   `unknown_key` session (`--key` is resolved in `main.cpp` before `serve_stdio`). Only the exit
   code is compared.

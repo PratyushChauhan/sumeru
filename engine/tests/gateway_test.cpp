@@ -402,19 +402,23 @@ void replay(unsigned short port, const golden::HttpCase& c) {
 TEST_CASE("HTTP exchanges match the Rust gateway (golden)") {
   const auto cases = parse_json<std::vector<golden::HttpCase>>(read_file(golden_dir() / "http.json"));
   REQUIRE(cases.has_value());
-  const auto config = load_config(golden_dir());
+  auto config = load_config(golden_dir());
   REQUIRE(config.has_value());
+  // MCP `a` was recorded against capture/upstream.py (see the README).
+  REQUIRE((!config->servers.empty() && config->servers.front().id == "a"));
+  config->servers.front().transport = StdioTransport{"python3", {"-I", (golden_dir() / "capture" / "upstream.py").string()}, {}};
   Harness h{*config};
   const auto port = h.start();
   std::size_t replayed = 0;
   for (const auto& c : *cases) {
-    if (c.needs_pool) {
-      continue;  // upstream results: needs the real pool (see the README)
+    if (c.name == "list_mcp_tools_unreachable") {  // reqwest/rmcp error text: checked below by kind only
+      CHECK(tool_error(call(port, kDefaultToken, "list_mcp_tools", R"({"mcp_id":"b"})")).starts_with("Send message error"));
+      continue;
     }
     replay(port, c);
     ++replayed;
   }
-  CHECK(replayed > 100);
+  CHECK(replayed == cases->size() - 1);
 }
 
 /// @param fd readable fd. @param want lines expected. @return the lines read (waits up to 2 s for

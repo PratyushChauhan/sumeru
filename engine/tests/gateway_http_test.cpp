@@ -1,5 +1,4 @@
-// Gateway paths that need a real HttpClient. Skipped until the HTTP client port (net/http.cpp)
-// merges, since the stub's fetch always fails: then remove `doctest::skip()`.
+// Gateway paths that need a real HttpClient.
 #include "app/app.hpp"
 #include "gateway/gateway.hpp"
 #include "gateway/server.hpp"
@@ -23,7 +22,7 @@ T run(asio::io_context& ctx, Task<T> task) {
   return result.get();
 }
 
-TEST_CASE("existing_endpoint_healthy recognizes a Sumeru gateway on 127.0.0.1:7341" * doctest::skip()) {
+TEST_CASE("existing_endpoint_healthy recognizes a Sumeru gateway on 127.0.0.1:7341") {
   asio::io_context ctx;
   auto guard = asio::make_work_guard(ctx);
   std::random_device rd;
@@ -34,8 +33,10 @@ TEST_CASE("existing_endpoint_healthy recognizes a Sumeru gateway on 127.0.0.1:73
   app.tokens = {{std::string{kDefaultKeyId}, "health-token"}};
   std::thread thread{[&ctx] { ctx.run(); }};
   const auto started = run(ctx, start_gateway(app));
-  CHECK(started.has_value());
-  if (app.gateway.running) {  // another Sumeru already owns the port: its token is unknown here
+  if (!started) {  // another Sumeru owns the port with a token unknown here: only the refusal is checkable
+    CHECK(started.error().contains("already in use"));
+  }
+  if (app.gateway.running) {
     CHECK(run(ctx, existing_endpoint_healthy(app.services, "health-token")));
     CHECK_FALSE(run(ctx, existing_endpoint_healthy(app.services, "wrong-token")));
     // A second start on the taken port finds the healthy gateway and succeeds without serving.
