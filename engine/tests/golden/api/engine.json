@@ -1,0 +1,272 @@
+[
+ {
+  "send": "{\"id\":1,\"method\":\"list_servers\"}",
+  "recv": "{\"id\":1,\"result\":[]}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":2,\"method\":\"list_keys\"}",
+  "recv": "{\"id\":2,\"result\":[{\"id\":\"default\",\"mcp_ids\":[],\"mode\":\"exclude\",\"name\":\"Default\",\"token\":\"${token}\"}]}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":3,\"method\":\"get_status\",\"params\":null}",
+  "recv": "{\"id\":3,\"result\":{\"endpoint\":\"http://127.0.0.1:7341/mcp\",\"running\":false}}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":4,\"method\":\"upsert_server\",\"params\":{\"name\":\"Granola\",\"enabled\":true,\"transport\":{\"kind\":\"http\",\"url\":\"https://mcp.granola.ai/mcp\",\"header_keys\":[\"X-Team\"]},\"secrets\":{\"headers\":{\"X-Team\":\"t1\"}}}}",
+  "recv": "{\"id\":4,\"result\":\"${uuid1}\"}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":5,\"method\":\"upsert_server\",\"params\":{\"id\":\"files\",\"name\":\"Files\",\"enabled\":true,\"transport\":{\"kind\":\"stdio\",\"command\":\"/bin/echo\",\"args\":[\"hi\"],\"env_keys\":[\"K\"]},\"secrets\":{\"env\":{\"K\":\"v\"}}}}",
+  "recv": "{\"id\":5,\"result\":\"files\"}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":6,\"method\":\"upsert_server\",\"params\":{\"name\":\" granola \",\"enabled\":true,\"transport\":{\"kind\":\"http\",\"url\":\"https://x.example/mcp\"},\"secrets\":{}}}",
+  "recv": "{\"error\":\"another MCP already uses this name\",\"id\":6}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":7,\"method\":\"upsert_server\",\"params\":{\"enabled\":true,\"transport\":{\"kind\":\"http\",\"url\":\"https://x.example/mcp\"},\"secrets\":{}}}",
+  "recv": "{\"error\":\"invalid params: missing field `name`\",\"id\":7}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":8,\"method\":\"upsert_server\",\"params\":{\"name\":\"Plain\",\"enabled\":true,\"transport\":{\"kind\":\"http\",\"url\":\"http://example.com/mcp\"},\"secrets\":{}}}",
+  "recv": "{\"error\":\"plain HTTP is only allowed for loopback hosts\",\"id\":8}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":9,\"method\":\"upsert_server\",\"params\":{\"name\":\"Shell\",\"enabled\":true,\"transport\":{\"kind\":\"stdio\",\"command\":\"npx foo\"},\"secrets\":{}}}",
+  "recv": "{\"error\":\"command must be an executable path, not a shell string\",\"id\":9}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":10,\"method\":\"upsert_server\",\"params\":{\"id\":\"\",\"name\":\"\",\"enabled\":true,\"transport\":{\"kind\":\"stdio\",\"command\":\"/bin/x\"},\"secrets\":{}}}",
+  "recv": "{\"error\":\"name is required\",\"id\":10}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":11,\"method\":\"list_servers\",\"params\":{}}",
+  "recv": "{\"id\":11,\"result\":[{\"enabled\":true,\"id\":\"${uuid1}\",\"name\":\"Granola\",\"transport\":{\"has_bearer\":false,\"header_keys\":[\"X-Team\"],\"kind\":\"http\",\"url\":\"https://mcp.granola.ai/mcp\"}},{\"enabled\":true,\"id\":\"files\",\"name\":\"Files\",\"transport\":{\"args\":[\"hi\"],\"command\":\"/bin/echo\",\"env_keys\":[\"K\"],\"kind\":\"stdio\"}}]}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":12,\"method\":\"set_server_enabled\",\"params\":{\"id\":\"files\",\"enabled\":false}}",
+  "recv": "{\"id\":12,\"result\":null}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":13,\"method\":\"set_server_enabled\",\"params\":{\"id\":\"nope\",\"enabled\":false}}",
+  "recv": "{\"error\":\"unknown mcp\",\"id\":13}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":14,\"method\":\"test_server\",\"params\":{\"id\":\"files\"}}",
+  "recv": "{\"error\":\"mcp is disabled\",\"id\":14}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":15,\"method\":\"test_server\",\"params\":{\"id\":\"nope\"}}",
+  "recv": "{\"error\":\"unknown mcp\",\"id\":15}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":16,\"method\":\"upsert_key\",\"params\":{\"name\":\" Work \",\"mode\":\"include\",\"mcpIds\":[\"files\"]}}",
+  "recv": "{\"id\":16,\"result\":\"${uuid2}\"}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":17,\"method\":\"upsert_key\",\"params\":{\"name\":\"work\",\"mode\":\"exclude\",\"mcpIds\":[]}}",
+  "recv": "{\"error\":\"another key already uses this name\",\"id\":17}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":18,\"method\":\"upsert_key\",\"params\":{\"name\":\"\",\"mode\":\"exclude\",\"mcpIds\":[]}}",
+  "recv": "{\"error\":\"key name is required\",\"id\":18}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":19,\"method\":\"set_key_access\",\"params\":{\"keyId\":\"${uuid2}\",\"mcpId\":\"${uuid1}\",\"allow\":true}}",
+  "recv": "{\"id\":19,\"result\":null}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":20,\"method\":\"set_key_access\",\"params\":{\"keyId\":\"${uuid2}\",\"mcpId\":\"nope\",\"allow\":true}}",
+  "recv": "{\"error\":\"unknown mcp\",\"id\":20}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":21,\"method\":\"set_key_access\",\"params\":{\"keyId\":\"nope\",\"mcpId\":\"files\",\"allow\":true}}",
+  "recv": "{\"error\":\"unknown key\",\"id\":21}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":22,\"method\":\"set_key_access\",\"params\":{\"keyId\":\"default\",\"mcpId\":\"files\",\"allow\":false}}",
+  "recv": "{\"id\":22,\"result\":null}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":23,\"method\":\"list_keys\"}",
+  "recv": "{\"id\":23,\"result\":[{\"id\":\"default\",\"mcp_ids\":[\"files\"],\"mode\":\"exclude\",\"name\":\"Default\",\"token\":\"${token}\"},{\"id\":\"${uuid2}\",\"mcp_ids\":[\"files\",\"${uuid1}\"],\"mode\":\"include\",\"name\":\"Work\",\"token\":\"${token}\"}]}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":24,\"method\":\"rotate_key\",\"params\":{\"id\":\"${uuid2}\"}}",
+  "recv": "{\"id\":24,\"result\":\"${token}\"}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":25,\"method\":\"remove_key\",\"params\":{\"id\":\"default\"}}",
+  "recv": "{\"error\":\"the Default key cannot be deleted\",\"id\":25}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":26,\"method\":\"remove_server\",\"params\":{\"id\":\"files\"}}",
+  "recv": "{\"id\":26,\"result\":null}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":27,\"method\":\"remove_server\",\"params\":{\"id\":\"files\"}}",
+  "recv": "{\"error\":\"unknown mcp\",\"id\":27}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":28,\"method\":\"list_keys\"}",
+  "recv": "{\"id\":28,\"result\":[{\"id\":\"default\",\"mcp_ids\":[],\"mode\":\"exclude\",\"name\":\"Default\",\"token\":\"${token}\"},{\"id\":\"${uuid2}\",\"mcp_ids\":[\"${uuid1}\"],\"mode\":\"include\",\"name\":\"Work\",\"token\":\"${token}\"}]}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":29,\"method\":\"remove_key\",\"params\":{\"id\":\"${uuid2}\"}}",
+  "recv": "{\"id\":29,\"result\":null}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":30,\"method\":\"remove_server\",\"params\":{\"id\":\"${uuid1}\"}}",
+  "recv": "{\"id\":30,\"result\":null}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":31,\"method\":\"list_servers\"}",
+  "recv": "{\"id\":31,\"result\":[]}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":32,\"method\":\"test_draft\",\"params\":{\"name\":\"\",\"transport\":{\"kind\":\"stdio\",\"command\":\"/bin/x\"},\"secrets\":{}}}",
+  "recv": "{\"error\":\"name is required\",\"id\":32}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":33,\"method\":\"open_url\",\"params\":{\"url\":\"ftp://example.com/x\"}}",
+  "recv": "{\"error\":\"only http(s), cursor, and vscode URLs can be opened\",\"id\":33}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":34,\"method\":\"stop_funnel\"}",
+  "recv": "{\"id\":34,\"result\":null}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":35,\"method\":\"nope\"}",
+  "recv": "{\"error\":\"unknown method \\\"nope\\\"\",\"id\":35}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":\"x\",\"method\":\"bad\\\"name\"}",
+  "recv": "{\"error\":\"unknown method \\\"bad\\\\\\\"name\\\"\",\"id\":\"x\"}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":36,\"method\":\"remove_server\",\"params\":{}}",
+  "recv": "{\"error\":\"invalid params: missing field `id`\",\"id\":36}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":37,\"method\":\"remove_server\"}",
+  "recv": "{\"error\":\"invalid params: invalid type: null, expected struct IdParam\",\"id\":37}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":38,\"method\":\"remove_server\",\"params\":\"files\"}",
+  "recv": "{\"error\":\"invalid params: invalid type: string \\\"files\\\", expected struct IdParam\",\"id\":38}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":39,\"method\":\"remove_server\",\"params\":[1]}",
+  "recv": "{\"error\":\"invalid params: invalid type: integer `1`, expected a string\",\"id\":39}",
+  "lenient": true
+ },
+ {
+  "send": "{\"id\":40,\"method\":\"probe_mcp_auth\",\"params\":{}}",
+  "recv": "{\"error\":\"invalid params: missing field `url`\",\"id\":40}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":41,\"method\":\"start_mcp_oauth\",\"params\":{\"url\":\"https://x.example/mcp\"}}",
+  "recv": "{\"error\":\"invalid params: missing field `id`\",\"id\":41}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":42,\"method\":\"upsert_key\",\"params\":{\"name\":\"k\",\"mode\":\"include\"}}",
+  "recv": "{\"error\":\"invalid params: missing field `mcpIds`\",\"id\":42}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":43,\"method\":\"set_key_access\",\"params\":{\"keyId\":\"default\",\"mcpId\":\"x\"}}",
+  "recv": "{\"error\":\"invalid params: missing field `allow`\",\"id\":43}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":null,\"method\":\"list_servers\"}",
+  "recv": "{\"id\":null,\"result\":[]}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":{\"b\":1,\"a\":[2]},\"method\":\"list_servers\"}",
+  "recv": "{\"id\":{\"a\":[2],\"b\":1},\"result\":[]}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":18446744073709551615,\"method\":\"list_servers\"}",
+  "recv": "{\"id\":18446744073709551615,\"result\":[]}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":-3,\"method\":\"list_servers\"}",
+  "recv": "{\"id\":-3,\"result\":[]}",
+  "lenient": false
+ },
+ {
+  "send": "{\"id\":44,\"method\":\"list_servers\",\"extra\":true}",
+  "recv": "{\"id\":44,\"result\":[]}",
+  "lenient": false
+ },
+ {
+  "send": "not json",
+  "recv": "{\"error\":\"invalid request: expected ident at line 1 column 2\",\"id\":null}",
+  "lenient": true
+ },
+ {
+  "send": "[1]",
+  "recv": "{\"error\":\"invalid request: invalid length 1, expected struct Req with 3 elements at line 1 column 3\",\"id\":null}",
+  "lenient": true
+ },
+ {
+  "send": "{\"method\":\"list_keys\"}",
+  "recv": "{\"error\":\"invalid request: missing field `id` at line 1 column 22\",\"id\":null}",
+  "lenient": true
+ },
+ {
+  "send": "{\"id\":45}",
+  "recv": "{\"error\":\"invalid request: missing field `method` at line 1 column 9\",\"id\":null}",
+  "lenient": true
+ },
+ {
+  "send": "{\"id\":46,\"method\":7}",
+  "recv": "{\"error\":\"invalid request: invalid type: integer `7`, expected a string at line 1 column 19\",\"id\":null}",
+  "lenient": true
+ }
+]

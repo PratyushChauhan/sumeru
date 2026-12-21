@@ -1,0 +1,1044 @@
+{
+ "socket": [
+  {
+   "args": [
+    "servers",
+    "list"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "(none)\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "servers",
+    "list",
+    "--json"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "[]\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "keys",
+    "list"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "Default\texclude\t\tdefault\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "servers",
+    "add",
+    "--name",
+    "Granola",
+    "--url",
+    "https://mcp.granola.ai/mcp",
+    "--header",
+    "X-Team=t1"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "added Granola (${uuid1})\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "servers",
+    "add",
+    "--name=Files",
+    "--command",
+    "/bin/echo",
+    "--arg",
+    "--root",
+    "--env",
+    "K=-",
+    "--json"
+   ],
+   "stdin": "  v1\n",
+   "exit": 0,
+   "stdout": "{\"id\":\"${uuid2}\",\"name\":\"Files\"}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "servers",
+    "add",
+    "--name",
+    "granola",
+    "--url",
+    "https://x.example/mcp"
+   ],
+   "stdin": null,
+   "exit": 1,
+   "stdout": "",
+   "stderr": "sumeru: another MCP already uses this name\n"
+  },
+  {
+   "args": [
+    "servers",
+    "add",
+    "--name",
+    "granola",
+    "--url",
+    "https://x.example/mcp",
+    "--json"
+   ],
+   "stdin": null,
+   "exit": 1,
+   "stdout": "{\"error\":\"another MCP already uses this name\"}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "servers",
+    "add",
+    "--name",
+    "A",
+    "--url",
+    "u",
+    "--header",
+    "K="
+   ],
+   "stdin": null,
+   "exit": 1,
+   "stdout": "",
+   "stderr": "sumeru: --header expects NAME=VALUE\n"
+  },
+  {
+   "args": [
+    "servers",
+    "add",
+    "--name",
+    "A",
+    "--url",
+    "https://a.example",
+    "--env",
+    "K=1"
+   ],
+   "stdin": null,
+   "exit": 1,
+   "stdout": "",
+   "stderr": "sumeru: pass --url (with --header/--bearer-stdin) or --command (with --arg/--env)\n"
+  },
+  {
+   "args": [
+    "servers",
+    "add",
+    "--name",
+    "A"
+   ],
+   "stdin": null,
+   "exit": 1,
+   "stdout": "",
+   "stderr": "sumeru: pass --url (with --header/--bearer-stdin) or --command (with --arg/--env)\n"
+  },
+  {
+   "args": [
+    "servers",
+    "add",
+    "--name"
+   ],
+   "stdin": null,
+   "exit": 1,
+   "stdout": "",
+   "stderr": "sumeru: --name needs a value\n"
+  },
+  {
+   "args": [
+    "servers",
+    "add",
+    "--name",
+    "--json"
+   ],
+   "stdin": null,
+   "exit": 1,
+   "stdout": "{\"error\":\"--name needs a value\"}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "servers",
+    "add",
+    "--name",
+    "B",
+    "--url",
+    "https://b.example/mcp",
+    "--bearer-stdin"
+   ],
+   "stdin": "",
+   "exit": 1,
+   "stdout": "",
+   "stderr": "sumeru: stdin was empty\n"
+  },
+  {
+   "args": [
+    "servers",
+    "add",
+    "--name",
+    "B",
+    "--url",
+    "https://b.example/mcp",
+    "--header",
+    "X=-",
+    "--bearer-stdin"
+   ],
+   "stdin": "s",
+   "exit": 1,
+   "stdout": "",
+   "stderr": "sumeru: only one value per command can come from stdin\n"
+  },
+  {
+   "args": [
+    "servers",
+    "list"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "Granola\tenabled\thttps://mcp.granola.ai/mcp\t${uuid1}\nFiles\tenabled\t/bin/echo\t${uuid2}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "servers",
+    "list",
+    "--json"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "[{\"enabled\":true,\"id\":\"${uuid1}\",\"name\":\"Granola\",\"transport\":{\"has_bearer\":false,\"header_keys\":[\"X-Team\"],\"kind\":\"http\",\"url\":\"https://mcp.granola.ai/mcp\"}},{\"enabled\":true,\"id\":\"${uuid2}\",\"name\":\"Files\",\"transport\":{\"args\":[\"--root\"],\"command\":\"/bin/echo\",\"env_keys\":[\"K\"],\"kind\":\"stdio\"}}]\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "keys",
+    "add",
+    "doppl"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "added key doppl (${uuid3})\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "keys",
+    "add",
+    "doppl",
+    "--json"
+   ],
+   "stdin": null,
+   "exit": 1,
+   "stdout": "{\"error\":\"another key already uses this name\"}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "keys",
+    "list"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "Default\texclude\tGranola, Files\tdefault\ndoppl\tinclude\t\t${uuid3}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "keys",
+    "list",
+    "DOPPL",
+    "--json"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "[{\"id\":\"${uuid3}\",\"mode\":\"include\",\"name\":\"doppl\",\"servers\":[]}]\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "keys",
+    "grant",
+    "DOPPL",
+    "granola"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "granted Granola for doppl\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "--json",
+    "keys",
+    "grant",
+    "doppl",
+    "files"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "{\"id\":\"${uuid3}\",\"mode\":\"include\",\"name\":\"doppl\",\"servers\":[{\"id\":\"${uuid1}\",\"name\":\"Granola\"},{\"id\":\"${uuid2}\",\"name\":\"Files\"}]}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "keys",
+    "list"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "Default\texclude\tGranola, Files\tdefault\ndoppl\tinclude\tGranola, Files\t${uuid3}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "keys",
+    "revoke",
+    "doppl",
+    "Granola",
+    "--json"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "{\"id\":\"${uuid3}\",\"mode\":\"include\",\"name\":\"doppl\",\"servers\":[{\"id\":\"${uuid2}\",\"name\":\"Files\"}]}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "keys",
+    "token",
+    "doppl"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "${token}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "keys",
+    "token",
+    "doppl",
+    "--json"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "{\"id\":\"${uuid3}\",\"name\":\"doppl\",\"token\":\"${token}\"}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "keys",
+    "token",
+    "nobody"
+   ],
+   "stdin": null,
+   "exit": 1,
+   "stdout": "",
+   "stderr": "sumeru: no key named \"nobody\"\n"
+  },
+  {
+   "args": [
+    "keys",
+    "token",
+    "nobody",
+    "--json"
+   ],
+   "stdin": null,
+   "exit": 1,
+   "stdout": "{\"error\":\"no key named \\\"nobody\\\"\"}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "keys",
+    "grant",
+    "doppl",
+    "nothing"
+   ],
+   "stdin": null,
+   "exit": 1,
+   "stdout": "",
+   "stderr": "sumeru: no server named \"nothing\"\n"
+  },
+  {
+   "args": [
+    "servers",
+    "disable",
+    "Granola"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "disabled Granola\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "servers",
+    "enable",
+    "granola",
+    "--json"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "{\"id\":\"${uuid1}\",\"name\":\"Granola\"}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "servers",
+    "list"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "Granola\tenabled\thttps://mcp.granola.ai/mcp\t${uuid1}\nFiles\tenabled\t/bin/echo\t${uuid2}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "servers",
+    "login",
+    "files"
+   ],
+   "stdin": null,
+   "exit": 1,
+   "stdout": "",
+   "stderr": "sumeru: only URL servers sign in\n"
+  },
+  {
+   "args": [
+    "servers",
+    "login",
+    "nothing",
+    "--json"
+   ],
+   "stdin": null,
+   "exit": 1,
+   "stdout": "{\"error\":\"no server named \\\"nothing\\\"\"}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "servers",
+    "remove",
+    "granola"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "removed Granola\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "servers",
+    "remove",
+    "files",
+    "--json"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "{\"id\":\"${uuid2}\",\"name\":\"Files\"}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "keys",
+    "list",
+    "doppl"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "doppl\tinclude\t\t${uuid3}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "keys",
+    "frob"
+   ],
+   "stdin": null,
+   "exit": 1,
+   "stdout": "",
+   "stderr": "sumeru: usage:\n  sumeru servers list\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\n  sumeru servers remove|enable|disable SERVER\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\n  sumeru keys list [KEY]\n  sumeru keys add NAME\n  sumeru keys grant|revoke KEY SERVER\n  sumeru keys token KEY\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\nEvery command takes --json.\n"
+  },
+  {
+   "args": [
+    "keys",
+    "frob",
+    "--json"
+   ],
+   "stdin": null,
+   "exit": 1,
+   "stdout": "{\"error\":\"usage:\\n  sumeru servers list\\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\\n  sumeru servers remove|enable|disable SERVER\\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\\n  sumeru keys list [KEY]\\n  sumeru keys add NAME\\n  sumeru keys grant|revoke KEY SERVER\\n  sumeru keys token KEY\\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\\nEvery command takes --json.\"}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "keys",
+    "list",
+    "--nope"
+   ],
+   "stdin": null,
+   "exit": 1,
+   "stdout": "",
+   "stderr": "sumeru: unknown option --nope\nusage:\n  sumeru servers list\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\n  sumeru servers remove|enable|disable SERVER\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\n  sumeru keys list [KEY]\n  sumeru keys add NAME\n  sumeru keys grant|revoke KEY SERVER\n  sumeru keys token KEY\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\nEvery command takes --json.\n"
+  },
+  {
+   "args": [
+    "keys",
+    "list",
+    "--json=1"
+   ],
+   "stdin": null,
+   "exit": 1,
+   "stdout": "",
+   "stderr": "sumeru: unknown option --json=1\nusage:\n  sumeru servers list\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\n  sumeru servers remove|enable|disable SERVER\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\n  sumeru keys list [KEY]\n  sumeru keys add NAME\n  sumeru keys grant|revoke KEY SERVER\n  sumeru keys token KEY\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\nEvery command takes --json.\n"
+  },
+  {
+   "args": [
+    "servers",
+    "--help"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "usage:\n  sumeru servers list\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\n  sumeru servers remove|enable|disable SERVER\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\n  sumeru keys list [KEY]\n  sumeru keys add NAME\n  sumeru keys grant|revoke KEY SERVER\n  sumeru keys token KEY\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\nEvery command takes --json.\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "keys",
+    "--help",
+    "--json"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "{\"usage\":\"usage:\\n  sumeru servers list\\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\\n  sumeru servers remove|enable|disable SERVER\\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\\n  sumeru keys list [KEY]\\n  sumeru keys add NAME\\n  sumeru keys grant|revoke KEY SERVER\\n  sumeru keys token KEY\\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\\nEvery command takes --json.\"}\n",
+   "stderr": ""
+  }
+ ],
+ "direct": [
+  {
+   "args": [
+    "servers",
+    "list"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "(none)\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "servers",
+    "list",
+    "--json"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "[]\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "keys",
+    "list"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "Default\texclude\t\tdefault\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "servers",
+    "add",
+    "--name",
+    "Granola",
+    "--url",
+    "https://mcp.granola.ai/mcp",
+    "--header",
+    "X-Team=t1"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "added Granola (${uuid1})\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "servers",
+    "add",
+    "--name=Files",
+    "--command",
+    "/bin/echo",
+    "--arg",
+    "--root",
+    "--env",
+    "K=-",
+    "--json"
+   ],
+   "stdin": "  v1\n",
+   "exit": 0,
+   "stdout": "{\"id\":\"${uuid2}\",\"name\":\"Files\"}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "servers",
+    "add",
+    "--name",
+    "granola",
+    "--url",
+    "https://x.example/mcp"
+   ],
+   "stdin": null,
+   "exit": 1,
+   "stdout": "",
+   "stderr": "sumeru: another MCP already uses this name\n"
+  },
+  {
+   "args": [
+    "servers",
+    "add",
+    "--name",
+    "granola",
+    "--url",
+    "https://x.example/mcp",
+    "--json"
+   ],
+   "stdin": null,
+   "exit": 1,
+   "stdout": "{\"error\":\"another MCP already uses this name\"}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "servers",
+    "add",
+    "--name",
+    "A",
+    "--url",
+    "u",
+    "--header",
+    "K="
+   ],
+   "stdin": null,
+   "exit": 1,
+   "stdout": "",
+   "stderr": "sumeru: --header expects NAME=VALUE\n"
+  },
+  {
+   "args": [
+    "servers",
+    "add",
+    "--name",
+    "A",
+    "--url",
+    "https://a.example",
+    "--env",
+    "K=1"
+   ],
+   "stdin": null,
+   "exit": 1,
+   "stdout": "",
+   "stderr": "sumeru: pass --url (with --header/--bearer-stdin) or --command (with --arg/--env)\n"
+  },
+  {
+   "args": [
+    "servers",
+    "add",
+    "--name",
+    "A"
+   ],
+   "stdin": null,
+   "exit": 1,
+   "stdout": "",
+   "stderr": "sumeru: pass --url (with --header/--bearer-stdin) or --command (with --arg/--env)\n"
+  },
+  {
+   "args": [
+    "servers",
+    "add",
+    "--name"
+   ],
+   "stdin": null,
+   "exit": 1,
+   "stdout": "",
+   "stderr": "sumeru: --name needs a value\n"
+  },
+  {
+   "args": [
+    "servers",
+    "add",
+    "--name",
+    "--json"
+   ],
+   "stdin": null,
+   "exit": 1,
+   "stdout": "{\"error\":\"--name needs a value\"}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "servers",
+    "add",
+    "--name",
+    "B",
+    "--url",
+    "https://b.example/mcp",
+    "--bearer-stdin"
+   ],
+   "stdin": "",
+   "exit": 1,
+   "stdout": "",
+   "stderr": "sumeru: stdin was empty\n"
+  },
+  {
+   "args": [
+    "servers",
+    "add",
+    "--name",
+    "B",
+    "--url",
+    "https://b.example/mcp",
+    "--header",
+    "X=-",
+    "--bearer-stdin"
+   ],
+   "stdin": "s",
+   "exit": 1,
+   "stdout": "",
+   "stderr": "sumeru: only one value per command can come from stdin\n"
+  },
+  {
+   "args": [
+    "servers",
+    "list"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "Granola\tenabled\thttps://mcp.granola.ai/mcp\t${uuid1}\nFiles\tenabled\t/bin/echo\t${uuid2}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "servers",
+    "list",
+    "--json"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "[{\"enabled\":true,\"id\":\"${uuid1}\",\"name\":\"Granola\",\"transport\":{\"has_bearer\":false,\"header_keys\":[\"X-Team\"],\"kind\":\"http\",\"url\":\"https://mcp.granola.ai/mcp\"}},{\"enabled\":true,\"id\":\"${uuid2}\",\"name\":\"Files\",\"transport\":{\"args\":[\"--root\"],\"command\":\"/bin/echo\",\"env_keys\":[\"K\"],\"kind\":\"stdio\"}}]\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "keys",
+    "add",
+    "doppl"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "added key doppl (${uuid3})\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "keys",
+    "add",
+    "doppl",
+    "--json"
+   ],
+   "stdin": null,
+   "exit": 1,
+   "stdout": "{\"error\":\"another key already uses this name\"}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "keys",
+    "list"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "Default\texclude\tGranola, Files\tdefault\ndoppl\tinclude\t\t${uuid3}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "keys",
+    "list",
+    "DOPPL",
+    "--json"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "[{\"id\":\"${uuid3}\",\"mode\":\"include\",\"name\":\"doppl\",\"servers\":[]}]\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "keys",
+    "grant",
+    "DOPPL",
+    "granola"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "granted Granola for doppl\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "--json",
+    "keys",
+    "grant",
+    "doppl",
+    "files"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "{\"id\":\"${uuid3}\",\"mode\":\"include\",\"name\":\"doppl\",\"servers\":[{\"id\":\"${uuid1}\",\"name\":\"Granola\"},{\"id\":\"${uuid2}\",\"name\":\"Files\"}]}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "keys",
+    "list"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "Default\texclude\tGranola, Files\tdefault\ndoppl\tinclude\tGranola, Files\t${uuid3}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "keys",
+    "revoke",
+    "doppl",
+    "Granola",
+    "--json"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "{\"id\":\"${uuid3}\",\"mode\":\"include\",\"name\":\"doppl\",\"servers\":[{\"id\":\"${uuid2}\",\"name\":\"Files\"}]}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "keys",
+    "token",
+    "doppl"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "${token}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "keys",
+    "token",
+    "doppl",
+    "--json"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "{\"id\":\"${uuid3}\",\"name\":\"doppl\",\"token\":\"${token}\"}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "keys",
+    "token",
+    "nobody"
+   ],
+   "stdin": null,
+   "exit": 1,
+   "stdout": "",
+   "stderr": "sumeru: no key named \"nobody\"\n"
+  },
+  {
+   "args": [
+    "keys",
+    "token",
+    "nobody",
+    "--json"
+   ],
+   "stdin": null,
+   "exit": 1,
+   "stdout": "{\"error\":\"no key named \\\"nobody\\\"\"}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "keys",
+    "grant",
+    "doppl",
+    "nothing"
+   ],
+   "stdin": null,
+   "exit": 1,
+   "stdout": "",
+   "stderr": "sumeru: no server named \"nothing\"\n"
+  },
+  {
+   "args": [
+    "servers",
+    "disable",
+    "Granola"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "disabled Granola\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "servers",
+    "enable",
+    "granola",
+    "--json"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "{\"id\":\"${uuid1}\",\"name\":\"Granola\"}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "servers",
+    "list"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "Granola\tenabled\thttps://mcp.granola.ai/mcp\t${uuid1}\nFiles\tenabled\t/bin/echo\t${uuid2}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "servers",
+    "login",
+    "files"
+   ],
+   "stdin": null,
+   "exit": 1,
+   "stdout": "",
+   "stderr": "sumeru: only URL servers sign in\n"
+  },
+  {
+   "args": [
+    "servers",
+    "login",
+    "nothing",
+    "--json"
+   ],
+   "stdin": null,
+   "exit": 1,
+   "stdout": "{\"error\":\"no server named \\\"nothing\\\"\"}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "servers",
+    "remove",
+    "granola"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "removed Granola\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "servers",
+    "remove",
+    "files",
+    "--json"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "{\"id\":\"${uuid2}\",\"name\":\"Files\"}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "keys",
+    "list",
+    "doppl"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "doppl\tinclude\t\t${uuid3}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "keys",
+    "frob"
+   ],
+   "stdin": null,
+   "exit": 1,
+   "stdout": "",
+   "stderr": "sumeru: usage:\n  sumeru servers list\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\n  sumeru servers remove|enable|disable SERVER\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\n  sumeru keys list [KEY]\n  sumeru keys add NAME\n  sumeru keys grant|revoke KEY SERVER\n  sumeru keys token KEY\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\nEvery command takes --json.\n"
+  },
+  {
+   "args": [
+    "keys",
+    "frob",
+    "--json"
+   ],
+   "stdin": null,
+   "exit": 1,
+   "stdout": "{\"error\":\"usage:\\n  sumeru servers list\\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\\n  sumeru servers remove|enable|disable SERVER\\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\\n  sumeru keys list [KEY]\\n  sumeru keys add NAME\\n  sumeru keys grant|revoke KEY SERVER\\n  sumeru keys token KEY\\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\\nEvery command takes --json.\"}\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "keys",
+    "list",
+    "--nope"
+   ],
+   "stdin": null,
+   "exit": 1,
+   "stdout": "",
+   "stderr": "sumeru: unknown option --nope\nusage:\n  sumeru servers list\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\n  sumeru servers remove|enable|disable SERVER\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\n  sumeru keys list [KEY]\n  sumeru keys add NAME\n  sumeru keys grant|revoke KEY SERVER\n  sumeru keys token KEY\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\nEvery command takes --json.\n"
+  },
+  {
+   "args": [
+    "keys",
+    "list",
+    "--json=1"
+   ],
+   "stdin": null,
+   "exit": 1,
+   "stdout": "",
+   "stderr": "sumeru: unknown option --json=1\nusage:\n  sumeru servers list\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\n  sumeru servers remove|enable|disable SERVER\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\n  sumeru keys list [KEY]\n  sumeru keys add NAME\n  sumeru keys grant|revoke KEY SERVER\n  sumeru keys token KEY\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\nEvery command takes --json.\n"
+  },
+  {
+   "args": [
+    "servers",
+    "--help"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "usage:\n  sumeru servers list\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\n  sumeru servers remove|enable|disable SERVER\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\n  sumeru keys list [KEY]\n  sumeru keys add NAME\n  sumeru keys grant|revoke KEY SERVER\n  sumeru keys token KEY\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\nEvery command takes --json.\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "keys",
+    "--help",
+    "--json"
+   ],
+   "stdin": null,
+   "exit": 0,
+   "stdout": "{\"usage\":\"usage:\\n  sumeru servers list\\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\\n  sumeru servers remove|enable|disable SERVER\\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\\n  sumeru keys list [KEY]\\n  sumeru keys add NAME\\n  sumeru keys grant|revoke KEY SERVER\\n  sumeru keys token KEY\\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\\nEvery command takes --json.\"}\n",
+   "stderr": ""
+  }
+ ]
+}
