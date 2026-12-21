@@ -1,0 +1,31 @@
+# Enforces the C++ safety rules in AGENTS.md (Holzmann's Power of 10). Every finding fails the build.
+# Rule 1: misc-no-recursion, cppcoreguidelines-avoid-goto (exceptions: -fno-exceptions in CMake)
+# Rule 3: cppcoreguidelines-owning-memory, cppcoreguidelines-no-malloc
+# Rule 4: readability-function-size (LineThreshold below)
+# Rule 6: cppcoreguidelines-avoid-non-const-global-variables
+# Rule 7: bugprone-unused-return-value, bugprone-unchecked-optional-access (in bugprone-*), cert-err33-c
+# Rule 8: cppcoreguidelines-macro-usage
+# Rule 9: cppcoreguidelines-pro-*: pointer arithmetic, reinterpret_cast, unions, C-style casts
+# Rule 10: bugprone-*, clang-analyzer-* (cppcheck runs alongside, from cmake/SumeruWarnings.cmake)
+# Third-party headers must be included as SYSTEM so the header filter skips them.
+Checks: >-
+  -*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  clang-analyzer-*,
+  cert-err33-c,
+  misc-no-recursion,
+  readability-function-size,
+  cppcoreguidelines-avoid-goto,
+  cppcoreguidelines-avoid-non-const-global-variables,
+  cppcoreguidelines-macro-usage,
+  cppcoreguidelines-no-malloc,
+  cppcoreguidelines-owning-memory,
+  cppcoreguidelines-pro-bounds-pointer-arithmetic,
+  cppcoreguidelines-pro-type-cstyle-cast,
+  cppcoreguidelines-pro-type-reinterpret-cast,
+  cppcoreguidelines-pro-type-union-access
+WarningsAsErrors: '*'
+HeaderFilterRegex: '.*'
+CheckOptions:
+  readability-function-size.LineThreshold: 60
