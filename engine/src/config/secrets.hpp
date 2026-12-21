@@ -11,6 +11,7 @@
 // oauthhost:<host>:client_secret. Each <part> escapes `%` as %25 and `:` as %3A.
 
 #include "config/config.hpp"
+#include "config/lock.hpp"
 #include "core/core.hpp"
 
 #include <filesystem>
@@ -90,7 +91,29 @@ class Secrets {
   Status delete_oauth(std::string_view mcp_id);
 
  private:
-  // Implementation-owned (config module): the cached vault, its mutex, the memory store.
+  friend struct SecretsTestPeer;  // tests reach the memory store to stage legacy items and failures
+  /// (user id, value) to set, or nullopt to delete.
+  using Edits = std::vector<std::pair<std::string, std::optional<std::string>>>;
+
+  /// @return `vault.lock` held for 10 minutes at most; nullopt for the memory backend.
+  Result<std::optional<FileLock>> lock_vault() const;
+  /// @return every secret from the `vault` item, migrating legacy items first. Caller holds lock_vault.
+  Result<std::map<std::string, std::string>> load_vault();
+  /// @param user user id. @return its non-empty value from the cache (loaded when cold).
+  MaybeSecret vault_get(const std::string& user);
+  /// @param edits changes applied to a fresh read. @return ok after at most one write.
+  Status edit_vault(const Edits& edits);
+  // Raw items of `service_` in the backend: keychain items, or `memory_` keyed by account.
+  /// @param account item account. @return its value; nullopt when absent.
+  Result<std::optional<std::string>> item_get(const std::string& account) const;
+  /// @param account item account. @param value new value. @return ok once written.
+  Status item_set(const std::string& account, const std::string& value);
+  /// @param account item account. @return ok once absent.
+  Status item_remove(const std::string& account);
+  /// @return every item account of `service_`.
+  Result<std::vector<std::string>> item_accounts() const;
+
+  // Lock order: vault.lock before mutex_. mutex_ guards cache_ and memory_.
   SecretBackend backend_;
   std::filesystem::path dir_;
   std::string service_;
