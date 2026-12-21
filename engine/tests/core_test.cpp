@@ -28,6 +28,8 @@ TEST_CASE("json ignores unknown keys and keeps defaults for missing ones") {
   CHECK(parsed->count == 7);
   CHECK_FALSE(parse_json<test::Sample>("not json").has_value());
   CHECK(to_json(test::Sample{"b", 2}).value_or("") == R"({"name":"b","count":2})");
+  CHECK_FALSE(parse_json<test::Sample>(R"({"name":"a"} x)").has_value());
+  CHECK(to_json(test::Sample{std::string{"a\x01\n"}, 1}).value_or("") == R"({"name":"a\u0001\n","count":1})");
 }
 
 TEST_CASE("off_worker runs on a pool thread and resumes on the caller's executor") {

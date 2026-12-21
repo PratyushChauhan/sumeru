@@ -354,7 +354,8 @@ std::string serde_error(const glz::error_ctx& error, std::string_view text) {
   }
   const bool eof = at == text.size();
   Json whole;
-  const bool trailing = !glz::read<kJsonRead>(whole, text);  // a whole value, then more
+  // A whole value followed by more: it parses when trailing data is allowed.
+  const bool trailing = !glz::read<glz::opts{.error_on_unknown_keys = false}>(whole, text);
   const std::string phrase = trailing ? "trailing characters"
                              : eof    ? "EOF while parsing a value"
                              : error.ec == glz::error_code::expected_quote ? "key must be a string"
