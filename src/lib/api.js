@@ -1,10 +1,13 @@
-import { invoke } from "@tauri-apps/api/core";
-
 /**
  * Inputs: command name (see `src-tauri/src/api.rs` `dispatch`), params object.
  * Outputs: the command's result (same contract the native macOS app uses via `sumeru engine`).
+ * The Linux host (`linux/`) defines `window.__sumeru` and answers host commands (autostart,
+ * docs, window) itself; everything else goes to `sumeru engine`.
  */
-const call = (method, params = null) => invoke("api", { method, params });
+const call = (method, params = null) =>
+  window.__sumeru
+    ? window.__sumeru.api(method, params)
+    : Promise.reject(new Error("not running in the Sumeru desktop app"));
 
 /**
  * Inputs: none. Outputs: funnel status `{ running, endpoint }`.
@@ -39,12 +42,12 @@ export const listServers = () => call("list_servers");
 /**
  * Inputs: none. Outputs: whether autostart is enabled.
  */
-export const getAutostart = () => invoke("get_autostart");
+export const getAutostart = () => call("get_autostart");
 
 /**
  * Inputs: enabled flag. Outputs: void.
  */
-export const setAutostart = (enabled) => invoke("set_autostart", { enabled });
+export const setAutostart = (enabled) => call("set_autostart", { enabled });
 
 /**
  * Inputs: none. Outputs: void after starting the funnel.
@@ -94,9 +97,29 @@ export const openUrl = (url) => call("open_url", { url });
 /**
  * Inputs: none. Outputs: local VitePress docs URL after starting the static server.
  */
-export const openDocs = () => invoke("open_docs");
+export const openDocs = () => call("open_docs");
 
 /**
  * Inputs: none. Outputs: absolute path to the sumeru binary for stdio MCP.
  */
 export const mcpStdioCommand = () => call("mcp_stdio_command");
+
+/**
+ * Inputs: none. Outputs: void after minimizing the window.
+ */
+export const minimizeWindow = () => call("window_minimize");
+
+/**
+ * Inputs: none. Outputs: void after maximizing or restoring the window.
+ */
+export const toggleMaximizeWindow = () => call("window_toggle_maximize");
+
+/**
+ * Inputs: none. Outputs: void after hiding the window to the tray.
+ */
+export const closeWindow = () => call("window_close");
+
+/**
+ * Inputs: none. Outputs: void once the window manager moves the window with the pointer.
+ */
+export const dragWindow = () => call("window_drag");

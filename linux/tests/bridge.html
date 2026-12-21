@@ -1,0 +1,33 @@
+<!doctype html>
+<!--
+  End-to-end check of the sumeru-gui bridge (see linux/README.md). Inputs: SUMERU_GUI_URL pointing
+  here and SUMERU_ENGINE=linux/tests/fake_engine.py. Outputs: one line per check, PASS or FAIL.
+-->
+<html>
+  <body style="background:#111;color:#eee;font:14px monospace">
+    <pre id="out"></pre>
+    <script type="module">
+      const out = document.getElementById("out");
+      const api = (m, p) => window.__sumeru.api(m, p);
+      const outcome = (p) => p.then((v) => ["ok", v], (e) => ["err", e]);
+      const checks = [
+        ["echo round-trips params", () => api("echo", { a: [1, "x"] }), ["ok", { a: [1, "x"] }]],
+        ["slow reply arrives after a later one", () => Promise.all([api("slow"), api("get_status")]).then(([s, st]) => [s, st.running]), ["ok", ["late", true]]],
+        ["engine error rejects with its message", () => api("fail"), ["err", "boom"]],
+        ["set_autostart on", () => api("set_autostart", { enabled: true }), ["ok", null]],
+        ["get_autostart reads it", () => api("get_autostart"), ["ok", true]],
+        ["set_autostart off", () => api("set_autostart", { enabled: false }), ["ok", null]],
+        ["get_autostart reads it", () => api("get_autostart"), ["ok", false]],
+        ["bad params reject", () => api("set_autostart", 3).then(() => "resolved", (e) => typeof e), ["ok", "string"]],
+        ["toggle maximize", () => api("window_toggle_maximize"), ["ok", null]],
+      ];
+      for (const [name, run, want] of checks) {
+        const got = await outcome(run());
+        const pass = JSON.stringify(got) === JSON.stringify(want);
+        out.textContent += `${pass ? "PASS" : "FAIL"} ${name}: ${JSON.stringify(got)}\n`;
+      }
+      const docs = await outcome(api("open_docs"));
+      out.textContent += `INFO open_docs: ${JSON.stringify(docs)}\n`;
+    </script>
+  </body>
+</html>
