@@ -8,11 +8,16 @@
 # Rule 9: cppcoreguidelines-pro-*: pointer arithmetic, reinterpret_cast, unions, C-style casts
 # Rule 10: bugprone-*, clang-analyzer-* (cppcheck runs alongside, from cmake/SumeruWarnings.cmake)
 # Third-party headers must be included as SYSTEM so the header filter skips them.
+# Two analyzer checks are off because they misfire on every co_await of an Asio awaitable (the
+# analyzer doesn't model coroutine frames; reports land in boost/asio/impl/awaitable.hpp):
+# core.CallAndMessage and core.NullDereference. ASan and UBSan in the test builds cover both.
 Checks: >-
   -*,
   bugprone-*,
   -bugprone-easily-swappable-parameters,
   clang-analyzer-*,
+  -clang-analyzer-core.CallAndMessage,
+  -clang-analyzer-core.NullDereference,
   cert-err33-c,
   misc-no-recursion,
   readability-function-size,
