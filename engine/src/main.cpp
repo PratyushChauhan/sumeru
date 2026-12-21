@@ -8,6 +8,7 @@
 #include "gateway/gateway.hpp"
 
 #include <algorithm>
+#include <csignal>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
@@ -15,6 +16,7 @@
 #include <span>
 #include <string>
 #include <system_error>
+#include <tuple>
 #include <vector>
 
 namespace {
@@ -91,6 +93,9 @@ int run_mcp_stdio(std::span<const std::string> args, SecretBackend backend) {
 }  // namespace
 
 int main(int argc, char** argv) {
+  // A peer that closes its pipe or socket (the UI, an MCP client, a stdio upstream) must make
+  // writes fail with EPIPE, not kill the process (as in Rust).
+  std::ignore = std::signal(SIGPIPE, SIG_IGN);  // SIG_IGN can't fail for SIGPIPE
   const std::span<char*> raw{argv, static_cast<std::size_t>(argc)};
   const std::vector<std::string> args(std::next(raw.begin()), raw.end());
   const char* secrets_env = std::getenv("SUMERU_SECRETS");  // NOLINT(concurrency-mt-unsafe) -- no setenv anywhere

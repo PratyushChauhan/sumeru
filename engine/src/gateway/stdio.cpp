@@ -8,7 +8,6 @@
 #include <unistd.h>
 
 #include <chrono>
-#include <csignal>
 #include <memory>
 #include <tuple>
 #include <utility>
@@ -149,9 +148,6 @@ Task<Status> serve_stdio_fds(App& app, std::string key_id, int in, int out) {
 }
 
 Task<Status> serve_stdio(App& app, std::string key_id) {
-  // A client that closes its end must end writes with EPIPE, not kill the process (as in Rust).
-  // NOLINTNEXTLINE(cert-err33-c) -- SIG_IGN can't fail for SIGPIPE
-  std::signal(SIGPIPE, SIG_IGN);
   const int in = ::dup(STDIN_FILENO);
   const int out = ::dup(STDOUT_FILENO);
   if (in < 0 || out < 0) {
