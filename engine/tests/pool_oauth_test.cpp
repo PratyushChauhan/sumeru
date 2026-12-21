@@ -1,5 +1,5 @@
-// Port of pool.rs `expired_oauth_token_is_refreshed_then_reconnects`. Skipped until the OAuth and
-// secrets ports merge (both are stubs on this branch): then drop `doctest::skip()`.
+// Port of pool.rs `expired_oauth_token_is_refreshed_then_reconnects`. Skipped until the secrets
+// port merges (Secrets is a stub on this branch; OAuth is ported): then drop `doctest::skip()`.
 #include "pool/pool.hpp"
 
 #include "config/secrets.hpp"
@@ -76,7 +76,7 @@ McpServer expired(Secrets& secrets, const std::string& base, const std::string& 
                    .transport = HttpTransport{.url = base + "/mcp", .header_keys = {}, .has_bearer = true}};
 }
 
-// Enabled after the OAuth port (oauth::refresh) and the secrets port merge.
+// Enabled after the secrets port merges (passes with --no-skip against a memory Secrets).
 TEST_CASE("expired_oauth_token_is_refreshed_then_reconnects" * doctest::skip()) {
   asio::io_context ctx;
   asio::thread_pool workers{1};
