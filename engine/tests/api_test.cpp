@@ -59,8 +59,7 @@ TEST_CASE("serde-compatible messages and sorted replies") {
   CHECK(e.run(dispatch(*e.app, "mcp_stdio_command", "", nullptr)).value_or("").contains("/"));
 }
 
-// Needs the memory secrets backend (t3/port-secrets-vault-keychain): every write stores secrets or tokens.
-TEST_CASE("engine replies match the Rust engine (golden)" * doctest::skip()) {
+TEST_CASE("engine replies match the Rust engine (golden)") {
   const auto steps = parse_json<std::vector<golden_api::EngineStep>>(test::read_file(test::golden_dir() / "engine.json"));
   REQUIRE(steps.has_value());
   Engine e;
@@ -81,8 +80,7 @@ TEST_CASE("engine replies match the Rust engine (golden)" * doctest::skip()) {
   }
 }
 
-// Needs lock_store (t3/port-secrets-vault-keychain).
-TEST_CASE("own_store waits for the store lock, then reloads the config and serves engine.sock" * doctest::skip()) {
+TEST_CASE("own_store waits for the store lock, then reloads the config and serves engine.sock") {
   Engine e;
   auto lock = lock_store(e.dir, std::chrono::milliseconds{0});
   REQUIRE(lock.has_value());

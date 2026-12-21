@@ -170,8 +170,7 @@ struct SocketEngine : test::Engine {
   }
 };
 
-// Needs the memory secrets backend and lock_store (t3/port-secrets-vault-keychain).
-TEST_CASE("manages servers and keys through the engine socket" * doctest::skip()) {
+TEST_CASE("manages servers and keys through the engine socket") {
   SocketEngine engine;
   // The engine owns the lock, so every call below must have gone through its socket.
   CHECK_FALSE(lock_store(engine.dir, std::chrono::milliseconds{0}).has_value());
@@ -180,8 +179,7 @@ TEST_CASE("manages servers and keys through the engine socket" * doctest::skip()
   CHECK_MESSAGE(keys.contains(R"("name":"doppl")"), "engine memory is current");
 }
 
-// Needs the memory secrets backend and lock_store (t3/port-secrets-vault-keychain).
-TEST_CASE("parallel CLI edits are all kept" * doctest::skip()) {
+TEST_CASE("parallel CLI edits are all kept") {
   SocketEngine engine;
   auto each = [&](auto command) {
     std::vector<std::thread> threads;
@@ -199,8 +197,7 @@ TEST_CASE("parallel CLI edits are all kept" * doctest::skip()) {
   CHECK(list(field(list(sumeru(engine.dir, "keys list k").value_or(Value(nullptr)))[0], "servers")).size() == 20);
 }
 
-// Needs lock_store and the memory secrets backend (t3/port-secrets-vault-keychain).
-TEST_CASE("edits the store directly when no engine runs" * doctest::skip()) {
+TEST_CASE("edits the store directly when no engine runs") {
   REQUIRE(::setenv("SUMERU_SECRETS", "memory", 1) == 0);
   const auto dir = test::temp_dir();
   agent_flow(dir);
@@ -247,8 +244,8 @@ Value next_line(asio::local::stream_protocol::socket& socket, std::string& buffe
   return line;
 }
 
-// Needs the OAuth port, the memory secrets backend and lock_store; binds 127.0.0.1:7342 like the app.
-TEST_CASE("login streams the sign-in URL then stores tokens" * doctest::skip()) {
+// Listens on 127.0.0.1:7342 (the OAuth callback), as a sign-in in the app does.
+TEST_CASE("login streams the sign-in URL then stores tokens") {
   std::ignore = std::signal(SIGPIPE, SIG_IGN);
   SocketEngine engine;
   auto acceptor = std::make_shared<test::tcp::acceptor>(test::listen(engine.ctx));
@@ -323,8 +320,7 @@ void replay(const std::filesystem::path& dir, const std::vector<golden_api::CliR
   }
 }
 
-// Needs the memory secrets backend and lock_store (t3/port-secrets-vault-keychain).
-TEST_CASE("CLI output matches the Rust CLI through the engine socket and directly (golden)" * doctest::skip()) {
+TEST_CASE("CLI output matches the Rust CLI through the engine socket and directly (golden)") {
   const auto sessions = parse_json<golden_api::CliSessions>(test::read_file(test::golden_dir() / "cli.json"));
   REQUIRE(sessions.has_value());
   {
