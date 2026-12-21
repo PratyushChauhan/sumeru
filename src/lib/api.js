@@ -1,5 +1,5 @@
 /**
- * Inputs: command name (see `src-tauri/src/api.rs` `dispatch`), params object.
+ * Inputs: command name (see `engine/src/api/api.cpp` `dispatch`), params object.
  * Outputs: the command's result (same contract the native macOS app uses via `sumeru engine`).
  * The Linux host (`linux/`) defines `window.__sumeru` and answers host commands (autostart,
  * docs, window) itself; everything else goes to `sumeru engine`.

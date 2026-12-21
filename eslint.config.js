@@ -4,7 +4,7 @@ import svelte from "eslint-plugin-svelte";
 import globals from "globals";
 
 export default [
-  { ignores: ["dist/", "dist-macos/", "src-tauri/", "macos/", "docs/.vitepress/cache/", "docs/.vitepress/dist/"] },
+  { ignores: ["dist/", "dist-macos/", "dist-linux/", "macos/", "docs/.vitepress/cache/", "docs/.vitepress/dist/"] },
   js.configs.recommended,
   ...svelte.configs.recommended,
   { languageOptions: { globals: globals.browser } },

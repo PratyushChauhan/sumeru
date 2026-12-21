@@ -12,6 +12,9 @@ port: `engine.json` by `engine/tests/api_test.cpp`, `cli.json` by `engine/tests/
 
 ## Re-recording
 
+The Rust engine was removed after commit `949738f`; check it out to re-record, e.g.
+`git worktree add ../sumeru-rust 949738f` and run these steps there.
+
 1. `cd src-tauri && cargo build --no-default-features`. The engine tries to start the gateway on
    127.0.0.1:7341; if another Sumeru holds it, that start just fails and is logged (no change
    needed: `get_status` reports `running: false` either way, which is what is recorded).

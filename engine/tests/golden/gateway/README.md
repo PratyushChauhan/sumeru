@@ -10,6 +10,9 @@ Exchanges recorded from the Rust gateway (`src-tauri/src/gateway.rs`, rmcp 2.2.0
 
 ## Re-recording
 
+The Rust engine was removed after commit `949738f`; check it out to re-record, e.g.
+`git worktree add ../sumeru-rust 949738f` and run these steps there.
+
 1. `cd src-tauri && cargo build --no-default-features`. If another Sumeru owns 127.0.0.1:7341,
    change `BIND_ADDR` in `config.rs` to another port for the build (and revert it). Requests send
    `Host: 127.0.0.1:7341` either way.

@@ -1,5 +1,5 @@
 /**
- * Bump project version across package, CMake and README files (and src-tauri while it exists).
+ * Bump project version across package, CMake and README files.
  * Inputs: argv version (`0.2.12`) or `patch`|`minor`|`major`.
  * Outputs: rewritten version fields; prints old -> new.
  */
@@ -65,8 +65,5 @@ function replaceIn(rel, pattern, replacement) {
 
 replaceIn("CMakeLists.txt", /(project\(sumeru VERSION )[\d.]+/, `$1${next}`);
 replaceIn("README.md", /\(currently `v[^`]+`\)/, `(currently \`v${next}\`)`);
-replaceIn("src-tauri/tauri.conf.json", /("version"\s*:\s*")[^"]+(")/, `$1${next}$2`);
-replaceIn("src-tauri/Cargo.toml", /^version = "[^"]+"/m, `version = "${next}"`);
-replaceIn("src-tauri/Cargo.lock", /(\[\[package\]\]\nname = "sumeru"\nversion = ")[^"]+(")/, `$1${next}$2`);
 
 console.log(`${current} -> ${next}`);
