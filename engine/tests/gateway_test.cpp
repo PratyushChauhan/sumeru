@@ -14,7 +14,6 @@
 #include <array>
 #include <cctype>
 #include <chrono>
-#include <csignal>
 #include <filesystem>
 #include <fstream>
 #include <future>
@@ -481,7 +480,6 @@ void replay_stdio(Harness& h, const golden::StdioCase& c) {
 }
 
 TEST_CASE("stdio sessions match the Rust gateway (golden)") {
-  std::ignore = std::signal(SIGPIPE, SIG_IGN);  // writes after the server exits fail with EPIPE
   const auto cases = parse_json<std::vector<golden::StdioCase>>(read_file(golden_dir() / "stdio.json"));
   REQUIRE(cases.has_value());
   const auto config = load_config(golden_dir());
