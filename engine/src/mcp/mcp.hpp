@@ -31,9 +31,10 @@ inline constexpr std::string_view kMcpProtocolVersion = "2025-11-25";
 /// rmcp's default client info (Implementation::from_build_env() inside the rmcp crate).
 inline constexpr std::string_view kMcpClientName = "rmcp";
 inline constexpr std::string_view kMcpClientVersion = "2.2.0";
-/// Upper bound on one request (rmcp has none). Generous for slow tools; it keeps a hung upstream
-/// from holding a gateway call forever (AGENTS.md rule 2).
+/// Upper bounds on one request (rmcp has none), so a hung upstream can't hold a gateway call
+/// forever (AGENTS.md rule 2). Tool calls get longer: some tools run whole agents or builds.
 inline constexpr std::chrono::minutes kMcpRequestTimeout{10};
+inline constexpr std::chrono::minutes kMcpCallTimeout{60};
 /// Largest JSON-RPC message (stdio line, HTTP body or SSE event) accepted from an upstream.
 inline constexpr std::size_t kMcpMaxMessage = std::size_t{16} << 20U;
 /// Most tools/list pages followed before giving up on a server that never ends its cursor chain.

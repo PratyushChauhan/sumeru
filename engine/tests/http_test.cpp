@@ -121,6 +121,55 @@ TEST_CASE("fetch tries every address of a host") {
   }
 }
 
+TEST_CASE("proxy_for picks the environment's proxy unless the host is loopback or bypassed") {
+  const auto via = [](const char* url, const char* bypass, const char* host) {
+    const auto proxy = proxy_for({.url = url, .bypass = bypass}, host);
+    return !proxy ? "error: " + proxy.error() : !*proxy ? "direct" : (*proxy)->host + ":" + (*proxy)->port + " " + (*proxy)->authorization;
+  };
+  CHECK(via("", "", "x.com") == "direct");
+  CHECK(via("http://p:3128", "", "x.com") == "p:3128 ");
+  CHECK(via("p:3128", "", "x.com") == "p:3128 ");
+  CHECK(via("http://us%40er:pw@p", "", "x.com") == "p:80 Basic dXNAZXI6cHc=");
+  CHECK(via("http://p:3128", "", "localhost") == "direct");
+  CHECK(via("http://p:3128", "", "127.0.0.1") == "direct");
+  CHECK(via("http://p:3128", "", "::1") == "direct");
+  CHECK(via("http://p:3128", "a.com, .X.com", "API.x.com") == "direct");
+  CHECK(via("http://p:3128", "x.com", "x.com") == "direct");
+  CHECK(via("http://p:3128", "x.com", "notx.com") == "p:3128 ");
+  CHECK(via("http://p:3128", "*", "x.com") == "direct");
+  CHECK(via("socks5://u:secret@p:1080", "", "x.com") == "error: only http:// proxies are supported (HTTPS_PROXY or ALL_PROXY)");
+  CHECK(via("http://u:secret@", "", "x.com") == "error: the proxy in HTTPS_PROXY or ALL_PROXY is not a valid URL");
+}
+
+TEST_CASE("https goes through the proxy with CONNECT; http does not") {
+  asio::io_context ctx;
+  auto acceptor = test::listen(ctx);
+  std::vector<std::string> seen;
+  unsigned status = 407;
+  auto handle = [&](tcp::socket& socket, const Request& request) -> Task<void> {
+    seen.push_back(std::string{request.method_string()} + " " + std::string{request.target()} + " " +
+                   std::string{request["Proxy-Authorization"]});
+    if (status == 407) {
+      co_await test::respond(socket, status, "");
+    } else {
+      co_await test::write_raw(socket, "HTTP/1.1 200 OK\r\n\r\n");  // then closes: the handshake fails
+    }
+  };
+  asio::co_spawn(ctx, test::serve(acceptor, handle, 3), asio::detached);
+  boost::system::error_code ec;
+  const auto port = std::to_string(acceptor.local_endpoint(ec).port());
+  HttpClient client{ctx.get_executor(), {.url = "http://u:p@127.0.0.1:" + port, .bypass = ""}};
+  const auto refused = test::run(ctx, client.fetch({.url = "https://mcp.invalid/x"}));
+  REQUIRE_FALSE(refused.has_value());
+  CHECK(refused.error() == "the proxy refused to connect to mcp.invalid:443: HTTP 407");
+  status = 200;
+  const auto tunnelled = test::run(ctx, client.fetch({.url = "https://mcp.invalid:8443/x"}));
+  REQUIRE_FALSE(tunnelled.has_value());
+  CHECK(tunnelled.error().starts_with("TLS handshake with mcp.invalid:8443"));
+  CHECK(test::run(ctx, client.fetch({.url = test::url(acceptor, "/plain")})).has_value());
+  CHECK(seen == std::vector<std::string>{"CONNECT mcp.invalid:443 Basic dTpw", "CONNECT mcp.invalid:8443 Basic dTpw", "GET /plain "});
+}
+
 TEST_CASE("fetch rejects bad URLs and header injection") {
   asio::io_context ctx;
   HttpClient client{ctx.get_executor()};

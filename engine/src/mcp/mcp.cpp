@@ -276,7 +276,7 @@ Task<Result<Json>> McpClient::call_tool(std::string name, std::optional<Json> ar
   if (arguments) {
     params["arguments"] = std::move(*arguments);
   }
-  auto result = co_await request("tools/call", std::move(params), Clock::now() + kMcpRequestTimeout);
+  auto result = co_await request("tools/call", std::move(params), Clock::now() + kMcpCallTimeout);
   if (result && !result->holds<Json::object_t>()) {
     co_return fail("Unexpected response type");
   }

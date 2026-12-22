@@ -1,9 +1,11 @@
 #pragma once
 // HTTP/1.1 client over Beast: plain HTTP for loopback, TLS (OpenSSL, SNI, hostname checks, the
-// OS trust store) for everything else. Never follows redirects. Every read is size-capped.
+// OS trust store) for everything else, tunnelled through the environment's proxy if it names one.
+// Never follows redirects. Every read is size-capped.
 
 #include "core/async.hpp"
 #include "core/core.hpp"
+#include "net/proxy.hpp"
 
 #include <boost/beast/http/verb.hpp>
 
@@ -62,8 +64,9 @@ class HttpStream {
 
 class HttpClient {
  public:
-  /// @param exec executor its sockets run on (the engine thread). Loads the OS trust store.
-  explicit HttpClient(asio::any_io_executor exec);
+  /// @param exec executor its sockets run on (the engine thread). @param proxy for https URLs.
+  /// Loads the OS trust store.
+  explicit HttpClient(asio::any_io_executor exec, ProxySettings proxy = proxy_from_env());
   HttpClient(const HttpClient&) = delete;
   HttpClient& operator=(const HttpClient&) = delete;
   ~HttpClient();

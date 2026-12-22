@@ -123,6 +123,56 @@ Task<Result<PlainStream>> dial(asio::any_io_executor exec, const Target& target,
                                                  : "can't connect to " + target.authority + ": " + failed.message());
 }
 
+/// @param stream connected to the proxy. @param proxy it. @param target destination. @param
+/// deadline limit. @return ok once the proxy tunnels the stream to the destination.
+Task<Status> open_tunnel(PlainStream& stream, const Proxy& proxy, const Target& target, Clock::time_point deadline) {
+  const auto to = (target.host.contains(':') ? "[" + target.host + "]" : target.host) + ":" + target.port;
+  bhttp::request<bhttp::empty_body> request{bhttp::verb::connect, to, 11};
+  request.set(bhttp::field::host, to);
+  if (!proxy.authorization.empty()) {
+    request.set(bhttp::field::proxy_authorization, proxy.authorization);
+  }
+  stream.expires_at(deadline);
+  const auto written = co_await bhttp::async_write(stream, request, use);
+  if (const auto& ec = std::get<0>(written)) {
+    co_return fail(describe(ec, "proxy request"));
+  }
+  beast::flat_buffer buffer;
+  bhttp::response_parser<bhttp::empty_body> parser;
+  parser.header_limit(static_cast<std::uint32_t>(kHeaderLimit));
+  parser.skip(true);  // a CONNECT reply has no body: the tunnel starts right after its head
+  const auto read = co_await bhttp::async_read_header(stream, buffer, parser, use);
+  if (const auto& ec = std::get<0>(read)) {
+    co_return fail(describe(ec, "proxy request"));
+  }
+  if (const auto status = parser.get().result_int(); status < 200 || status >= 300) {
+    co_return fail("the proxy refused to connect to " + to + ": HTTP " + std::to_string(status));
+  }
+  co_return buffer.size() == 0 ? Status{} : fail("the proxy sent data before the TLS handshake");
+}
+
+/// @param exec executor. @param settings proxy settings. @param target destination. @param deadline
+/// limit. @return a stream to the target, through the proxy when one applies (https only).
+Task<Result<PlainStream>> reach(asio::any_io_executor exec, const ProxySettings& settings, const Target& target,
+                                Clock::time_point deadline) {
+  const auto proxy = proxy_for(target.tls ? settings : ProxySettings{}, target.host);
+  if (!proxy) {
+    co_return fail(proxy.error());
+  }
+  if (!*proxy) {
+    co_return co_await dial(exec, target, deadline);
+  }
+  const Target via{.host = (*proxy)->host, .port = (*proxy)->port, .authority = "the proxy " + (*proxy)->host};
+  auto stream = co_await dial(exec, via, deadline);
+  if (!stream) {
+    co_return fail(stream.error());
+  }
+  if (const auto open = co_await open_tunnel(*stream, **proxy, target, deadline); !open) {
+    co_return fail(open.error());
+  }
+  co_return stream;
+}
+
 /// @param tcp connected stream. @param ctx TLS context. @param target its host. @param deadline
 /// handshake deadline. @return a verified TLS connection, or the handshake/verification error.
 Task<Result<Connection>> secure(PlainStream tcp, ssl::context& ctx, const Target& target, Clock::time_point deadline) {
@@ -145,11 +195,11 @@ Task<Result<Connection>> secure(PlainStream tcp, ssl::context& ctx, const Target
   co_return conn;
 }
 
-/// @param exec executor. @param ctx TLS context. @param target where to. @param deadline connect
-/// deadline. @return a plain or verified TLS connection.
-Task<Result<Connection>> connect(asio::any_io_executor exec, ssl::context& ctx, const Target& target,
-                                 Clock::time_point deadline) {
-  auto tcp = co_await dial(std::move(exec), target, deadline);
+/// @param exec executor. @param ctx TLS context. @param proxy proxy settings. @param target where
+/// to. @param deadline connect deadline. @return a plain or verified TLS connection.
+Task<Result<Connection>> connect(asio::any_io_executor exec, ssl::context& ctx, const ProxySettings& proxy,
+                                 const Target& target, Clock::time_point deadline) {
+  auto tcp = co_await reach(std::move(exec), proxy, target, deadline);
   if (!tcp) {
     co_return fail(tcp.error());
   }
@@ -222,13 +272,14 @@ struct HttpStream::Impl {
 };
 
 struct HttpClient::Impl {
-  explicit Impl(asio::any_io_executor executor) : exec{std::move(executor)} {}
+  Impl(asio::any_io_executor executor, ProxySettings settings) : exec{std::move(executor)}, proxy{std::move(settings)} {}
 
   /// @param request what to send. @param deadline for the head, and the body too when `whole`.
   /// @param whole whether `deadline` also bounds the body. @return the opened stream.
   Task<Result<HttpStream>> start(const HttpRequest& request, Clock::time_point deadline, bool whole);
 
   asio::any_io_executor exec;
+  ProxySettings proxy;
   ssl::context tls{ssl::context::tls_client};
 };
 
@@ -279,7 +330,8 @@ Task<Result<std::optional<std::string>>> HttpStream::read() {
   co_return fail("response body made no progress");
 }
 
-HttpClient::HttpClient(asio::any_io_executor exec) : impl_{std::make_unique<Impl>(std::move(exec))} {
+HttpClient::HttpClient(asio::any_io_executor exec, ProxySettings proxy)
+    : impl_{std::make_unique<Impl>(std::move(exec), std::move(proxy))} {
   log_err("can't load the OS trust store", load_os_trust(impl_->tls));
 }
 HttpClient::~HttpClient() = default;
@@ -293,7 +345,7 @@ Task<Result<HttpStream>> HttpClient::Impl::start(const HttpRequest& request, Clo
   if (!outgoing) {
     co_return fail(outgoing.error());
   }
-  auto conn = co_await connect(exec, tls, *target, std::min(deadline, Clock::now() + request.connect_timeout));
+  auto conn = co_await connect(exec, tls, proxy, *target, std::min(deadline, Clock::now() + request.connect_timeout));
   if (!conn) {
     co_return fail(conn.error());
   }
