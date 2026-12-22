@@ -44,7 +44,7 @@ struct AuthorizeRequest {
   std::optional<std::string> client_secret;  ///< caller-supplied (blank = none)
   bool fresh_login = false;                  ///< adds prompt=login (another account on the same URL)
   bool open_browser = true;                  ///< false: only report the URL through `sign_in`
-  std::optional<std::string> callback;       ///< https address that reaches kRedirectUri from other devices
+  std::optional<std::string> callback{};     ///< https address that reaches kRedirectUri from other devices
 };
 
 /// One browser sign-in at a time (later calls wait). Stops, closing the callback listener, when
