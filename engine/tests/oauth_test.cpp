@@ -51,6 +51,7 @@ struct FakeAuth {
   unsigned token_status = 200;
   Fields token_form{};                    ///< the last token request
   std::string registration{};             ///< the last DCR body
+  bool loopback_only = false;             ///< refuse to register https redirect addresses
 
   /// @param socket connection. @param request one request. @return after answering it.
   Task<void> answer(test::tcp::socket& socket, const test::Request& request) {
@@ -67,7 +68,8 @@ struct FakeAuth {
                              "application/json");
     } else if (target == "/register") {
       registration = request.body();
-      co_await test::respond(socket, 201, R"({"client_id":"dcr-id"})", "application/json");
+      const bool refused = loopback_only && registration.contains("https://");
+      co_await test::respond(socket, refused ? 400 : 201, refused ? "invalid_redirect_uri" : R"({"client_id":"dcr-id"})", "application/json");
     } else if (target == "/token") {
       token_form = decode(request.body());
       if (token_form["grant_type"] == "refresh_token") {
@@ -308,7 +310,7 @@ TEST_CASE("discover rejects metadata without a token endpoint") {
 
 TEST_CASE("register_client sends a public native client and reads its id") {
   Env env;
-  const auto client = test::run(env.ctx, oauth::register_client(env.services, env.fake.base + "/register"));
+  const auto client = test::run(env.ctx, oauth::register_client(env.services, env.fake.base + "/register", std::nullopt));
   REQUIRE_MESSAGE(client.has_value(), client.error_or(""));
   CHECK(client->id == "dcr-id");
   CHECK(!client->secret.has_value());
@@ -319,7 +321,7 @@ TEST_CASE("register_client sends a public native client and reads its id") {
   CHECK(env.fake.registration.contains(R"("redirect_uris":["http://127.0.0.1:7342/oauth/callback"])"));
   CHECK(env.fake.registration.contains(R"("grant_types":["authorization_code","refresh_token"])"));
 
-  const auto failed = test::run(env.ctx, oauth::register_client(env.services, env.fake.base + "/nope"));
+  const auto failed = test::run(env.ctx, oauth::register_client(env.services, env.fake.base + "/nope", std::nullopt));
   CHECK(failed.error_or("") == "client registration failed (404 Not Found): ");
 }
 
@@ -464,6 +466,36 @@ TEST_CASE("authorize signs in through DCR and saves the client and tokens") {
   CHECK(probed->label == "Sign in with Acme");
   CHECK(probed->authorization_server == env.fake.base);
   CHECK(probed->scopes == std::vector<std::string>{"read", "write"});
+}
+
+TEST_CASE("a sign-in from another device ends at the callback address, unless the provider refuses it") {
+  Env env;
+  const std::string address = "https://mac.example.ts.net:7342/oauth/callback";
+  CHECK(env.secrets.store_oauth_client("m", "loopback-only", std::nullopt).has_value());
+  const auto sign_in = [&env](const std::optional<std::string>& callback) {  // @return the redirect_uri of the link, checked against the exchange
+    SignInChannel channel{env.ctx, 1};
+    const AuthorizeRequest request{.url = env.fake.base + "/mcp", .mcp_id = "m", .client_id = {}, .client_secret = {}, .open_browser = false, .callback = callback};
+    env.fake.registration.clear();
+    const auto played = test::run(env.ctx, play(env.services, channel, authorize(env.services, request, &channel), "code=c&state=STATE"));
+    REQUIRE_MESSAGE(played.has_value(), played.error_or(""));
+    CHECK(played->outcome.value_or(fail("none")).has_value());
+    auto url = query_of(played->url);
+    CHECK(env.fake.token_form["redirect_uri"] == url["redirect_uri"]);
+    return url["redirect_uri"];
+  };
+  CHECK(sign_in(address) == address);  // the saved client doesn't cover it: a new one is registered
+  CHECK(env.fake.registration.contains(R"("redirect_uris":["http://127.0.0.1:7342/oauth/callback",")" + address + "\"]"));
+  CHECK(env.secrets.oauth_client_id("m").value_or(std::nullopt) == "dcr-id");
+  CHECK(sign_in(address) == address);
+  CHECK(env.fake.registration.empty());  // now it does
+  CHECK(sign_in(std::nullopt) == kRedirectUri);  // the same client signs in on this computer
+  CHECK(env.fake.registration.empty());
+
+  env.fake.loopback_only = true;
+  CHECK(sign_in("https://other.example.ts.net/oauth/callback") == kRedirectUri);
+  CHECK(env.secrets.store_oauth_client("m", "own-app", "secret").has_value());
+  CHECK(sign_in(address) == kRedirectUri);  // the user's own app only has the documented address
+  CHECK(env.secrets.oauth_client_id("m").value_or(std::nullopt) == "own-app");
 }
 
 TEST_CASE("authorize uses the caller's client, requires secrets, and needs DCR otherwise") {

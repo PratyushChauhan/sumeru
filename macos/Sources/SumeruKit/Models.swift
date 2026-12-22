@@ -6,8 +6,11 @@ public struct Status: Codable, Equatable, Sendable {
     public var endpoint: String
     /// What the engine is waiting for the user to do (e.g. answer a keychain prompt), if anything.
     public var notice: String?
-    public init(running: Bool, endpoint: String, notice: String? = nil) {
-        self.running = running; self.endpoint = endpoint; self.notice = notice
+    /// Where browsers on other devices end an OAuth sign-in, if set.
+    public var callbackUrl: String?
+    enum CodingKeys: String, CodingKey { case running, endpoint, notice, callbackUrl = "callback_url" }
+    public init(running: Bool, endpoint: String, notice: String? = nil, callbackUrl: String? = nil) {
+        self.running = running; self.endpoint = endpoint; self.notice = notice; self.callbackUrl = callbackUrl
     }
 }
 

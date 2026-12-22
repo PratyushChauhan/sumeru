@@ -95,6 +95,16 @@ TEST_CASE("an agent gets a link, then finishes with the address from another dev
   CHECK(write_value(env.call(app, R"({"mcp_id":"m","callback_url":null})")) == R"({"status":"signed_in","tools":1})");
 }
 
+TEST_CASE("with a sign-in address, the pasted fallback comes from there") {
+  Env env;
+  auto& app = *env.engine.app;
+  REQUIRE(env.engine.run(dispatch(app, "set_callback_url", R"({"url":"https://mac.example.ts.net:7342"})", nullptr)).has_value());
+  const auto pending = env.call(app, R"({"mcp_id":"m"})");
+  CHECK(string_of(field(pending, "url")).contains("redirect_uri=https%3A%2F%2Fmac.example.ts.net%3A7342%2Foauth%2Fcallback"));
+  const auto address = "https://mac.example.ts.net:7342/oauth/callback" + callback(pending).substr(kRedirectUri.size());
+  CHECK(string_of(field(env.call(app, R"({"mcp_id":"m","callback_url":")" + address + "\"}"), "status")) == "signed_in");
+}
+
 TEST_CASE("only URL MCPs sign in, and bad arguments say why") {
   Env env;
   CHECK(string_of(field(env.call(*env.engine.app, R"({"mcp_id":"cmd"})"), "error")) == "only URL MCPs sign in");

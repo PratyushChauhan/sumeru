@@ -9,7 +9,7 @@
 //
 // Keychain user ids (must not change):  endpoint-token (Default key token), key:<id>,
 // env:<mcp>:<name>, hdr:<mcp>:<name>, hdr:<mcp>:authorization_bearer, oauth:<mcp>:client_id,
-// oauth:<mcp>:client_secret, oauth:<mcp>:refresh_token, oauthhost:<host>:client_id,
+// oauth:<mcp>:client_secret, oauth:<mcp>:client_callback, oauth:<mcp>:refresh_token, oauthhost:<host>:client_id,
 // oauthhost:<host>:client_secret. Each <part> escapes `%` as %25 and `:` as %3A.
 
 #include "config/config.hpp"
@@ -84,9 +84,10 @@ class Secrets {
   Status store_bearer(std::string_view mcp_id, std::string_view token);
 
   /// @param mcp_id MCP id. @param client_id OAuth client id. @param client_secret empty or absent removes it.
-  /// @return ok after one write.
+  /// @param callback the remote callback address it is registered for, if any. @return ok after one write.
   Status store_oauth_client(std::string_view mcp_id, std::string_view client_id,
-                            std::optional<std::string_view> client_secret);
+                            std::optional<std::string_view> client_secret, const std::optional<std::string>& callback = std::nullopt);
+  MaybeSecret oauth_client_callback(std::string_view mcp_id);
   MaybeSecret oauth_client_id(std::string_view mcp_id);
   MaybeSecret oauth_client_secret(std::string_view mcp_id);
   /// @param host URL host. Otherwise as store_oauth_client, for the host-scoped client.
@@ -109,7 +110,7 @@ class Secrets {
 
   /// @param mcp_id MCP id. @return true when a bearer or refresh token is stored.
   Result<bool> oauth_session_present(std::string_view mcp_id);
-  /// @param mcp_id MCP id. @return ok after deleting its OAuth client id, secret and refresh token.
+  /// @param mcp_id MCP id. @return ok after deleting its OAuth client and refresh token.
   Status delete_oauth(std::string_view mcp_id);
 
  private:

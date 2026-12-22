@@ -69,7 +69,12 @@ Task<Result<Client>> resolve_client(Services& services, const std::string& url, 
     auto id = client_id ? std::move(*client_id) : saved_id->value_or("");
     auto secret = oauth::secret_for_client_id(id, std::move(client_secret), client_id ? *saved_id : std::optional<std::string>{id},
                                               std::move(*saved_secret));
-    co_return Client{.id = std::move(id), .secret = std::move(secret)};
+    auto callback = client_id ? MaybeSecret{std::nullopt}
+                              : co_await vault(services, [&mcp_id](Secrets& s) { return s.oauth_client_callback(mcp_id); });
+    if (!callback) {
+      co_return fail(callback.error());
+    }
+    co_return Client{.id = std::move(id), .secret = std::move(secret), .callback = std::move(*callback)};
   }
   const auto host_id = co_await host_client_id(services, url);
   if (!host_id) {
@@ -87,16 +92,40 @@ Task<Result<Client>> resolve_client(Services& services, const std::string& url, 
     co_return Client{.id = **host_id, .secret = std::move(*secret)};
   }
   if (meta.registration_endpoint) {
-    co_return co_await oauth::register_client(services, *meta.registration_endpoint);
+    co_return co_await oauth::register_client(services, *meta.registration_endpoint, std::nullopt);
   }
   co_return fail(
       "this server does not support automatic registration. Add your OAuth Client ID under Advanced (bring your own "
       "app), then Sign in again");
 }
 
+/// Providers only redirect to registered addresses, so ending a sign-in at `request.callback` may
+/// take a new client. @param services app services. @param request sign-in request. @param meta AS metadata.
+/// @return that client; nullopt to use the usual one (it already covers the address, it is the user's
+/// own app, or the provider refused the address: then the sign-in ends at kRedirectUri).
+Task<std::optional<Client>> remote_client(Services& services, const AuthorizeRequest& request, const AuthServerMeta& meta) {
+  if (!request.callback || !meta.registration_endpoint || non_blank(request.client_id)) {
+    co_return std::nullopt;
+  }
+  const auto covers = co_await vault(services, [&request](Secrets& s) { return s.oauth_client_callback(request.mcp_id); });
+  const auto secret = co_await vault(services, [&request](Secrets& s) { return s.oauth_client_secret(request.mcp_id); });
+  if (!covers || !secret || *covers == request.callback || (!*covers && *secret)) {
+    co_return std::nullopt;
+  }
+  auto client = co_await oauth::register_client(services, *meta.registration_endpoint, request.callback);
+  if (!client) {
+    log_error("the provider refused the sign-in address", client.error());
+    co_return std::nullopt;
+  }
+  co_return std::move(*client);
+}
+
 /// @param services app services. @param request sign-in request. @param meta AS metadata.
 /// @return the client to sign in with; an error when resolving fails or a required secret is missing.
 Task<Result<Client>> checked_client(Services& services, const AuthorizeRequest& request, const AuthServerMeta& meta) {
+  if (auto remote = co_await remote_client(services, request, meta)) {
+    co_return std::move(*remote);
+  }
   auto client_id = non_blank(request.client_id);
   const bool own_client = client_id.has_value();
   auto client = co_await resolve_client(services, request.url, request.mcp_id, meta, std::move(client_id),
@@ -113,7 +142,7 @@ Task<Result<Client>> checked_client(Services& services, const AuthorizeRequest& 
 /// @return ok after saving the client for the MCP (and, best effort, for its host).
 Task<Status> persist_client(Services& services, const std::string& url, const std::string& mcp_id, const Client& client) {
   const auto secret = client.secret ? std::optional<std::string_view>{*client.secret} : std::nullopt;
-  const auto saved = co_await write_vault(services, [&](Secrets& s) { return s.store_oauth_client(mcp_id, client.id, secret); });
+  const auto saved = co_await write_vault(services, [&](Secrets& s) { return s.store_oauth_client(mcp_id, client.id, secret, client.callback); });
   if (!saved) {
     co_return fail(saved.error());
   }
@@ -144,6 +173,7 @@ Task<bool> renewed_elsewhere(Services& services, const std::string& mcp_id, cons
 
 /// The PKCE secrets and URL of one browser round trip.
 struct Round {
+  std::string redirect{};
   std::string verifier{};
   std::string state{};
   std::string url{};
@@ -157,13 +187,15 @@ Result<Round> start_round(const oauth::Discovery& found, const Client& client, c
   if (!verifier || !state) {
     return fail(verifier ? state.error() : verifier.error());
   }
+  auto redirect = request.callback && client.callback == request.callback ? *request.callback : std::string{kRedirectUri};
   auto url = oauth::build_authorize_url({.endpoint = found.meta.authorization_endpoint, .client_id = client.id,
                                          .scopes = scopes(found), .challenge = oauth::pkce_challenge(*verifier),
-                                         .state = *state, .resource = request.url, .fresh_login = request.fresh_login});
+                                         .state = *state, .resource = request.url, .fresh_login = request.fresh_login,
+                                         .redirect = redirect});
   if (!url) {
     return fail(url.error());
   }
-  return Round{.verifier = std::move(*verifier), .state = std::move(*state), .url = std::move(*url)};
+  return Round{.redirect = std::move(redirect), .verifier = std::move(*verifier), .state = std::move(*state), .url = std::move(*url)};
 }
 
 /// @param services app services. @param request sign-in request. @param found discovery.
@@ -189,7 +221,7 @@ Task<Status> sign_in_with(Services& services, const AuthorizeRequest& request, c
   if (!code) {
     co_return fail(code.error());
   }
-  oauth::Form form{{"grant_type", "authorization_code"}, {"code", *code}, {"redirect_uri", std::string{kRedirectUri}},
+  oauth::Form form{{"grant_type", "authorization_code"}, {"code", *code}, {"redirect_uri", round->redirect},
                    {"client_id", client->id}, {"code_verifier", round->verifier}, {"resource", request.url}};
   if (client->secret) {
     form.emplace_back("client_secret", *client->secret);

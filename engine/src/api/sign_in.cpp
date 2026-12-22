@@ -1,10 +1,11 @@
 // `sign_in_mcp`: OAuth sign-in through an agent. The agent shows the user a link, then calls again
-// to wait. A browser on another device can't reach the loopback callback, so the user may hand back
-// the address it ended on instead; PKCE keeps that code useless outside this process.
+// to wait. A browser on another device can't reach the loopback callback unless `callback_url` is set, so
+// the user may hand back the address it ended on instead; PKCE keeps that code useless outside this process.
 #include "api/internal.hpp"
 
 #include <boost/url.hpp>
 
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <tuple>
@@ -15,6 +16,9 @@ namespace sumeru::api_wire {
 struct SignInMcp {
   std::string id;
   std::optional<std::string> callbackUrl;
+};
+struct CallbackUrl {
+  std::optional<std::string> url;
 };
 
 }  // namespace sumeru::api_wire
@@ -39,8 +43,8 @@ constexpr auto kTick = std::chrono::milliseconds{250};
 constexpr int kMaxTicks = 180;  ///< 45 s: under the 60 s many MCP clients allow a tool call
 constexpr std::string_view kHowTo =
     "Show the user this link and ask them to sign in; it expires in 5 minutes. Then call sign_in_mcp again: it waits for "
-    "them. If their browser ends on a 127.0.0.1 page that won't load (they are on another device), ask for that page's "
-    "full address and pass it as callback_url.";
+    "them. If their browser ends on a page that won't load (they are on another device), ask for that page's full "
+    "address and pass it as callback_url.";
 
 /// @param app app state. @param id MCP id. @return the agent sign-in for it, or null.
 std::shared_ptr<AgentSignIn> current(const App& app, std::string_view id) {
@@ -62,11 +66,13 @@ std::optional<std::string> state_of(std::string_view url) {
 /// @return ok once the callback listener has it; an error when it belongs to another link.
 Task<Status> deliver(App& app, std::shared_ptr<AgentSignIn> flow, std::string address) {
   const auto state = state_of(address);
-  if (!address.starts_with(std::string{kRedirectUri} + "?") || !state || state != state_of(flow->url)) {
+  const auto query = std::min(address.find('?'), address.size());
+  const auto page = std::string_view{address}.substr(0, query);
+  if ((page != kRedirectUri && page != app.config.callback_url) || !state || state != state_of(flow->url)) {
     co_return fail("callback_url must be the full address the browser ended on after the latest link (" +
                    std::string{kRedirectUri} + "?...)");
   }
-  const auto sent = co_await app.http.fetch(HttpRequest{.url = std::move(address)});
+  const auto sent = co_await app.http.fetch(HttpRequest{.url = std::string{kRedirectUri} + address.substr(query)});
   co_return sent ? Status{} : fail(sent.error());
 }
 
@@ -126,7 +132,40 @@ Task<Result<Value>> link_of(App& app, std::shared_ptr<AgentSignIn> flow) {
   co_return Value{{"message", kHowTo}, {"status", "pending"}, {"url", flow->url}};
 }
 
+/// @param raw what the user entered. @return it as a callback address, or why it can't be one.
+Result<std::string> callback_address(const std::string& raw) {
+  const auto url = boost::urls::parse_uri(raw);
+  if (!url || url->scheme_id() != boost::urls::scheme::https || !validate_http_url(raw)) {
+    return fail("the sign-in address must be an https:// address without a password");
+  }
+  const auto path = url->encoded_path();
+  if (url->has_query() || url->has_fragment() || (!path.empty() && path != "/" && path != "/oauth/callback")) {
+    return fail("the sign-in address must have no path, e.g. https://my-mac.example.ts.net:7342");
+  }
+  return std::string{url->encoded_origin()} + "/oauth/callback";
+}
+
 }  // namespace
+
+Task<Result<Value>> set_callback_url(App& app, const std::string& params) {
+  const auto a = params_as<api_wire::CallbackUrl>(params, "CallbackUrl", {"url"});
+  if (!a) {
+    co_return fail(a.error());
+  }
+  std::optional<std::string> address;
+  if (!a->url.value_or("").empty()) {
+    auto valid = callback_address(*a->url);
+    if (!valid) {
+      co_return fail(valid.error());
+    }
+    address = std::move(*valid);
+  }
+  const auto saved = co_await edit_config(app, [&address](AppConfig& cfg) -> Status {
+    cfg.callback_url = address;
+    return {};
+  });
+  co_return !saved ? fail(saved.error()) : Result<Value>{address ? Value(*address) : Value(nullptr)};
+}
 
 void cancel_agent_sign_in(App& app) {
   if (const auto flow = std::exchange(app.agent_sign_in, nullptr); flow && !flow->outcome) {

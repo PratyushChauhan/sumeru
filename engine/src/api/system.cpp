@@ -97,7 +97,8 @@ Task<Result<Value>> start_mcp_oauth(App& app, const std::string& params, SignInC
     const auto* http = std::get_if<HttpTransport>(&s.transport);
     return s.id != a->id && http != nullptr && http->url == a->url;
   });
-  AuthorizeRequest request{a->url, a->id, a->clientId, a->clientSecret, fresh_login, !a->noBrowser};
+  AuthorizeRequest request{a->url, a->id, a->clientId, a->clientSecret, fresh_login, !a->noBrowser,
+                           a->noBrowser ? app.config.callback_url : std::nullopt};
   if (auto signed_in = co_await authorize(app.services, std::move(request), sign_in); !signed_in) {
     co_return fail(signed_in.error());
   }

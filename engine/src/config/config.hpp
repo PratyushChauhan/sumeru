@@ -67,6 +67,9 @@ struct ApiKey {
 struct AppConfig {
   std::vector<McpServer> servers;
   std::vector<ApiKey> keys;
+  /// Where a browser on another device reaches the OAuth callback, e.g. a private Tailscale address
+  /// (`https://…/oauth/callback`); unset: only this computer's browser does.
+  std::optional<std::string> callback_url{};
 
   /// @param id_or_name key id, or name ignoring case and surrounding spaces. @return the key, if any.
   [[nodiscard]] const ApiKey* find_key(std::string_view id_or_name) const;

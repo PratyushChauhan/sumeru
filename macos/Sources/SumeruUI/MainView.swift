@@ -108,6 +108,7 @@ public struct MenuBarContent: View {
 /// Endpoint URL, launch at login, docs.
 struct GeneralView: View {
     @Bindable var model: AppModel
+    @State private var callback = ""
     var body: some View {
         Form {
             Section("Endpoint") {
@@ -125,10 +126,18 @@ struct GeneralView: View {
                 Text("Starts Sumeru in the menu bar after you log in.").foregroundStyle(.secondary)
             }
             Section {
+                TextField("Address", text: $callback, prompt: Text("https://my-mac.example.ts.net:7342"))
+                    .onSubmit { Task { await model.setCallbackUrl(callback.trimmingCharacters(in: .whitespaces)) } }
+            } header: { Text("Sign in from other devices") } footer: {
+                Text("When an agent gives you a sign-in link, finish it on any device that can open this address. With Tailscale, run `tailscale serve --bg --https=7342 http://127.0.0.1:7342` and enter the address it prints. Press Return to save.")
+                    .foregroundStyle(.secondary)
+            }
+            Section {
                 Link("Documentation", destination: URL(string: "https://pratyushchauhan.github.io/sumeru/")!)
             }
         }
         .formStyle(.grouped)
+        .onChange(of: model.status.callbackUrl, initial: true) { callback = model.status.callbackUrl ?? "" }
     }
 }
 

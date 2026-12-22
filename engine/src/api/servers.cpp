@@ -95,6 +95,9 @@ Value connected(std::size_t count) { return Value(std::format("connected ({} too
 Task<Result<Value>> get_status(App& app) {
   const bool running = app.gateway.running || co_await existing_endpoint_healthy(app.services, app.default_token());
   Value status{{"endpoint", std::string{kEndpointUrl}}, {"running", running}};
+  if (app.config.callback_url) {
+    status["callback_url"] = *app.config.callback_url;
+  }
   if (app.secrets.waiting()) {
     status["notice"] = std::string{kKeychainPrompt};
   }

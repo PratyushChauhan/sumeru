@@ -25,6 +25,7 @@ inline constexpr std::string_view kUsage = R"(usage:
   sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]
   sumeru servers remove|enable|disable SERVER
   sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]
+  sumeru servers callback [URL|off]
   sumeru keys list [KEY]
   sumeru keys add NAME
   sumeru keys grant|revoke KEY SERVER
@@ -57,7 +58,7 @@ struct Args {
 };
 
 enum class Command {
-  servers_list, servers_add, servers_remove, servers_enable, servers_disable, servers_login,
+  servers_list, servers_add, servers_remove, servers_enable, servers_disable, servers_login, servers_callback,
   keys_list, keys_add, keys_grant, keys_revoke, keys_token,
 };
 
@@ -146,6 +147,7 @@ Result<std::string> run_verb(Args& a, Call& call, Command verb, const Value& ser
     case Command::servers_disable: return said(call("set_server_enabled", Value{{"enabled", false}, {"id", id}}), "disabled");
     case Command::servers_list:
     case Command::servers_add:
+    case Command::servers_callback:
     case Command::keys_list:
     case Command::keys_add:
     case Command::keys_grant:
@@ -323,6 +325,18 @@ Result<Output> add_key(Call& call, const std::string& name) {
   return Output{Value{{"id", *id}, {"name", name}}, "added key " + name + " (" + string_of(*id) + ")"};
 }
 
+/// @param call command caller. @param url new address for sign-ins from other devices ("off" clears it),
+/// or nullopt to read it. @return the address.
+template <class Call>
+Result<Output> callback_url(Call& call, std::optional<std::string_view> url) {
+  const auto result = url ? call("set_callback_url", Value{{"url", *url == "off" ? "" : *url}}) : call("get_status", Value(nullptr));
+  if (!result) {
+    return fail(result.error());
+  }
+  const auto address = string_of(url ? *result : field(*result, "callback_url"));
+  return Output{Value{{"callback_url", address.empty() ? Value(nullptr) : Value(address)}}, address.empty() ? "off" : address};
+}
+
 /// @param a parsed args. @param call command caller. @return the command's output.
 template <class Call>
 Result<Output> exec(Args& a, Call& call) {
@@ -338,6 +352,7 @@ Result<Output> exec(Args& a, Call& call) {
     case Command::servers_enable:
     case Command::servers_disable:
     case Command::servers_login: return server_verb(a, call, *command, p[2]);
+    case Command::servers_callback: return callback_url(call, p.size() > 2 ? std::optional<std::string_view>{p[2]} : std::nullopt);
     case Command::keys_list: return list_keys(call, p.size() > 2 ? std::optional<std::string_view>{p[2]} : std::nullopt);
     case Command::keys_add: return add_key(call, p[2]);
     case Command::keys_grant: return key_access(call, true, p[2], p[3]);

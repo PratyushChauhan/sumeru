@@ -11,6 +11,7 @@ struct ServerParams: Encodable, Sendable {
 }
 struct DraftParams: Encodable, Sendable { let name: String, transport: Transport, secrets: Secrets }
 struct KeyParams: Encodable, Sendable { let id: String?, name: String, mode: KeyMode, mcpIds: [String] }
+struct UrlParams: Encodable, Sendable { let url: String }
 struct ProbeParams: Encodable, Sendable { let url: String, id: String? }
 struct OauthParams: Encodable, Sendable { let url: String, id: String, clientId: String?, clientSecret: String? }
 
@@ -142,6 +143,9 @@ public final class AppModel {
     func saveKey(id: String?, name: String, mode: KeyMode, mcpIds: [String]) async -> Bool {
         await act { try await engine.run("upsert_key", KeyParams(id: id, name: name, mode: mode, mcpIds: mcpIds)) }
     }
+    /// Inputs: https address for sign-ins from other devices ("" clears it). Outputs: true when saved.
+    @discardableResult
+    func setCallbackUrl(_ url: String) async -> Bool { await act { try await engine.run("set_callback_url", UrlParams(url: url)) } }
     func removeKey(_ k: ApiKey) async { await act { try await engine.run("remove_key", IdParams(id: k.id)) } }
     func rotateKey(_ k: ApiKey) async { await act { try await engine.run("rotate_key", IdParams(id: k.id)) } }
 

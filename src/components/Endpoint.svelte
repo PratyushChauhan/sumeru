@@ -29,6 +29,9 @@
   let scope = $state("user");
   let editorOpen = $state(false);
   let editing = $state(null);
+  // Two steps, so polling `status` doesn't undo typing.
+  const savedCallback = $derived(status?.callback_url ?? "");
+  let callback = $derived(savedCallback);
 
   const selected = $derived(keys.find((k) => k.id === keyId) ?? keys[0]);
   /** Repo scope: env var the committed config reads the token from ("" = user scope). */
@@ -214,6 +217,29 @@
         onclick={() => copy(agentPrompt(install(selected?.token ?? ""), env))}>Copy prompt</Button
       >
     </div>
+    <Separator />
+    <form
+      class="grid gap-2"
+      onsubmit={(e) => {
+        e.preventDefault();
+        run(() => api.setCallbackUrl(callback.trim()));
+      }}
+    >
+      <Label for="callback-url">Sign in from other devices</Label>
+      <div class="flex gap-2 flex-wrap">
+        <Input
+          id="callback-url"
+          bind:value={callback}
+          placeholder="https://my-computer.example.ts.net:7342"
+          class="flex-1 min-w-48"
+        />
+        <Button type="submit" variant="outline">Save</Button>
+      </div>
+      <p class="text-muted-foreground text-xs m-0">
+        When an agent gives you a sign-in link, finish it on any device that can open this address. With Tailscale, run
+        <code>tailscale serve --bg --https=7342 http://127.0.0.1:7342</code> and enter the address it prints.
+      </p>
+    </form>
     <Separator />
     <div class="flex items-center justify-between gap-4">
       <div class="grid gap-0.5">

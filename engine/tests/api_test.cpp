@@ -45,6 +45,19 @@ TEST_CASE("status says when the keychain is waiting for the user") {
   CHECK(e.run(dispatch(*e.app, "get_status", "", nullptr)).value_or("").contains(kKeychainPrompt));
 }
 
+TEST_CASE("the sign-in address for other devices is checked, saved and cleared") {
+  Engine e;
+  const auto set = [&e](const std::string& url) { return e.run(dispatch(*e.app, "set_callback_url", R"({"url":")" + url + "\"}", nullptr)); };
+  for (const auto* bad : {"http://mac.ts.net", "mac.ts.net", "https://u:p@mac.ts.net", "https://mac.ts.net/x", "https://mac.ts.net?x=1"}) {
+    CHECK_MESSAGE(set(bad).error_or("").starts_with("the sign-in address must"), bad);
+  }
+  CHECK(set("https://mac.ts.net:7342/") == Result<std::string>{R"("https://mac.ts.net:7342/oauth/callback")"});
+  CHECK(e.run(dispatch(*e.app, "get_status", "", nullptr)).value_or("").contains(R"("callback_url":"https://mac.ts.net:7342/oauth/callback")"));
+  CHECK(load_config(e.dir).value_or(AppConfig{}).callback_url == "https://mac.ts.net:7342/oauth/callback");
+  CHECK(set("") == Result<std::string>{"null"});
+  CHECK(!test::read_file(e.dir / "servers.json").contains("callback_url"));
+}
+
 TEST_CASE("engine lines echo ids") {
   Engine e;
   const auto ok = parsed(e.ask(R"({"id":7,"method":"list_keys"})"));

@@ -158,6 +158,10 @@ void agent_flow(const std::filesystem::path& dir) {
   CHECK(servers_of("keys list doppl") == "[]");
   CHECK(sumeru(dir, "keys token nobody").error_or("").contains("no key named"));
   CHECK(sumeru(dir, "servers login nothing").error_or("").contains("no server named"));
+  const auto address = [&](std::string_view command) { return string_of(field(sumeru(dir, command).value_or(Value(nullptr)), "callback_url")); };
+  CHECK(address("servers callback https://mac.example.ts.net:7342") == "https://mac.example.ts.net:7342/oauth/callback");
+  CHECK(address("servers callback") == "https://mac.example.ts.net:7342/oauth/callback");
+  CHECK(address("servers callback off").empty());
 }
 
 /// An engine that owns the store and serves engine.sock, as `sumeru engine` does.

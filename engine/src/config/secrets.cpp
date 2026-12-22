@@ -389,8 +389,13 @@ std::vector<std::pair<std::string, std::optional<std::string>>> client_edits(std
 }  // namespace
 
 Status Secrets::store_oauth_client(std::string_view mcp_id, std::string_view client_id,
-                                   std::optional<std::string_view> client_secret) {
-  return edit_vault(client_edits("oauth", mcp_id, client_id, client_secret));
+                                   std::optional<std::string_view> client_secret, const std::optional<std::string>& callback) {
+  auto edits = client_edits("oauth", mcp_id, client_id, client_secret);
+  edits.emplace_back(secret_user("oauth", mcp_id, "client_callback"), callback);
+  return edit_vault(edits);
+}
+MaybeSecret Secrets::oauth_client_callback(std::string_view mcp_id) {
+  return vault_get(secret_user("oauth", mcp_id, "client_callback"));
 }
 MaybeSecret Secrets::oauth_client_id(std::string_view mcp_id) { return vault_get(secret_user("oauth", mcp_id, "client_id")); }
 MaybeSecret Secrets::oauth_client_secret(std::string_view mcp_id) {
@@ -427,6 +432,7 @@ Result<bool> Secrets::oauth_session_present(std::string_view mcp_id) {
 Status Secrets::delete_oauth(std::string_view mcp_id) {
   return edit_vault({{secret_user("oauth", mcp_id, "client_id"), std::nullopt},
                      {secret_user("oauth", mcp_id, "client_secret"), std::nullopt},
+                     {secret_user("oauth", mcp_id, "client_callback"), std::nullopt},
                      {secret_user("oauth", mcp_id, "refresh_token"), std::nullopt}});
 }
 

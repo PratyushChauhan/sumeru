@@ -133,6 +133,9 @@ Task<Result<Value>> start_mcp_oauth(App& app, const std::string& params, SignInC
 /// Signs in to an MCP through an agent: `{"status": "pending", "url", "message"}` until the user is
 /// done, then `{"status": "signed_in", "tools"}`. Waits up to 45 s for a sign-in already under way.
 Task<Result<Value>> sign_in_mcp(App& app, const std::string& params);
+/// Sets where a browser on another device ends an OAuth sign-in (`AppConfig::callback_url`): `url` is
+/// an https address that forwards to 127.0.0.1:7342; null or empty clears it. Result: what was saved.
+Task<Result<Value>> set_callback_url(App& app, const std::string& params);
 /// @param app app state. Ends an agent's sign-in, if one waits (the app's own sign-in goes first).
 void cancel_agent_sign_in(App& app);
 /// Opens an http(s), cursor or vscode URL with the desktop's opener.

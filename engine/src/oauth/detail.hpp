@@ -40,6 +40,7 @@ struct Discovery {
 struct Client {
   std::string id{};
   std::optional<std::string> secret{};
+  std::optional<std::string> callback{};  ///< registered for this address besides kRedirectUri
 };
 
 struct IssuedTokens {
@@ -56,6 +57,7 @@ struct AuthorizeUrl {
   std::string state{};
   std::string resource{};  ///< the MCP URL (RFC 8707 resource indicator)
   bool fresh_login = false;
+  std::string redirect{kRedirectUri};
 };
 
 using Form = std::vector<std::pair<std::string, std::string>>;
@@ -99,8 +101,9 @@ Result<std::string> random_token(std::size_t bytes);
 /// the MCP doesn't advertise OAuth; an error when the authorization server metadata fails.
 Task<Result<std::optional<Discovery>>> discover(Services& services, std::string url);
 
-/// @param services app services. @param endpoint DCR registration endpoint. @return a new public client.
-Task<Result<Client>> register_client(Services& services, std::string endpoint);
+/// @param services app services. @param endpoint DCR registration endpoint. @param callback an address to
+/// register besides kRedirectUri, if any. @return a new public client.
+Task<Result<Client>> register_client(Services& services, std::string endpoint, std::optional<std::string> callback);
 
 /// @param services app services. @param endpoint token endpoint. @param form grant fields.
 /// @return the access token and any refresh token (also from Slack's `authed_user`), or a redacted error.
