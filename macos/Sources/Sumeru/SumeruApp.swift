@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import SumeruUI
 
-/// Native macOS Sumeru: menu-bar extra + main window over the bundled Rust engine.
+/// Native macOS Sumeru: menu-bar extra + main window over the bundled C++ engine.
 @main
 struct SumeruApp: App {
     @State private var model = AppModel.live()

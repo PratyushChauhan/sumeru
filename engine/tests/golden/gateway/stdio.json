@@ -1,0 +1,220 @@
+[
+ {
+  "name": "scoped_session",
+  "args": [
+   "--key",
+   "Scoped"
+  ],
+  "steps": [
+   {
+    "send": "{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"ping\"}",
+    "recv": [
+     "{\"jsonrpc\":\"2.0\",\"id\":0,\"result\":{}}"
+    ]
+   },
+   {
+    "send": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"golden\",\"version\":\"0\"}}}",
+    "recv": [
+     "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"sumeru\",\"version\":\"0.4.6\"}}}"
+    ]
+   },
+   {
+    "send": "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}",
+    "recv": []
+   },
+   {
+    "send": "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}",
+    "recv": [
+     "{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"tools\":[{\"name\":\"execute_mcp_tool\",\"description\":\"Execute a tool on a configured MCP server\",\"inputSchema\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"properties\":{\"arguments\":{\"additionalProperties\":true,\"default\":null,\"type\":[\"object\",\"null\"]},\"mcp_id\":{\"type\":\"string\"},\"tool_name\":{\"type\":\"string\"}},\"required\":[\"mcp_id\",\"tool_name\"],\"type\":\"object\"}},{\"name\":\"list_mcp_tools\",\"description\":\"List tools exposed by a configured MCP server\",\"inputSchema\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"properties\":{\"mcp_id\":{\"description\":\"Stable MCP identifier.\",\"type\":\"string\"}},\"required\":[\"mcp_id\"],\"type\":\"object\"}},{\"name\":\"list_mcps\",\"description\":\"List configured MCP servers available through Sumeru\",\"inputSchema\":{\"properties\":{},\"type\":\"object\"}}]}}"
+    ]
+   },
+   {
+    "send": "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"list_mcps\",\"arguments\":{}}}",
+    "recv": [
+     "{\"jsonrpc\":\"2.0\",\"id\":3,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"mcps\\\":[{\\\"enabled\\\":true,\\\"id\\\":\\\"a\\\",\\\"name\\\":\\\"Alpha\\\",\\\"transport\\\":\\\"stdio\\\"}]}\"}],\"structuredContent\":{\"mcps\":[{\"enabled\":true,\"id\":\"a\",\"name\":\"Alpha\",\"transport\":\"stdio\"}]},\"isError\":false}}"
+    ]
+   },
+   {
+    "send": "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"list_mcp_tools\",\"arguments\":{\"mcp_id\":\"b\"}}}",
+    "recv": [
+     "{\"jsonrpc\":\"2.0\",\"id\":4,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"error\\\":\\\"unknown mcp_id\\\"}\"}],\"structuredContent\":{\"error\":\"unknown mcp_id\"},\"isError\":true}}"
+    ]
+   },
+   {
+    "send": "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\",\"params\":{\"name\":\"execute_mcp_tool\",\"arguments\":{\"mcp_id\":\"b\",\"tool_name\":\"x\"}}}",
+    "recv": [
+     "{\"jsonrpc\":\"2.0\",\"id\":5,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"error\\\":\\\"unknown mcp_id\\\"}\"}],\"structuredContent\":{\"error\":\"unknown mcp_id\"},\"isError\":true}}"
+    ]
+   },
+   {
+    "send": "{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"tools/call\",\"params\":{\"name\":\"list_mcp_tools\",\"arguments\":{\"mcp_id\":\"off\"}}}",
+    "recv": [
+     "{\"jsonrpc\":\"2.0\",\"id\":6,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"error\\\":\\\"unknown mcp_id\\\"}\"}],\"structuredContent\":{\"error\":\"unknown mcp_id\"},\"isError\":true}}"
+    ]
+   },
+   {
+    "send": "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/call\",\"params\":{\"name\":\"list_mcp_tools\",\"arguments\":{}}}",
+    "recv": [
+     "{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"failed to deserialize parameters: missing field `mcp_id`\"}],\"isError\":true}}"
+    ]
+   },
+   {
+    "send": "{\"jsonrpc\":\"2.0\",\"id\":8,\"method\":\"foo/bar\"}",
+    "recv": [
+     "{\"jsonrpc\":\"2.0\",\"id\":8,\"error\":{\"code\":-32601,\"message\":\"foo/bar\"}}"
+    ]
+   },
+   {
+    "send": "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"ping\"}",
+    "recv": [
+     "{\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{}}"
+    ]
+   },
+   {
+    "send": "",
+    "recv": []
+   },
+   {
+    "send": "   ",
+    "recv": []
+   },
+   {
+    "send": "{not json",
+    "recv": []
+   },
+   {
+    "send": "{\"jsonrpc\":\"2.0\",\"id\":10,\"method\":\"ping\"}",
+    "recv": [
+     "{\"jsonrpc\":\"2.0\",\"id\":10,\"result\":{}}"
+    ]
+   },
+   {
+    "send": "{\"hello\":1}",
+    "recv": [
+     "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32600,\"message\":\"Invalid request\"}}"
+    ]
+   },
+   {
+    "send": "{\"jsonrpc\":\"2.0\",\"id\":11,\"method\":\"ping\"}",
+    "recv": [
+     "{\"jsonrpc\":\"2.0\",\"id\":11,\"result\":{}}"
+    ]
+   },
+   {
+    "send": "{\"jsonrpc\":\"2.0\",\"id\":12,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"golden\",\"version\":\"0\"}}}",
+    "recv": [
+     "{\"jsonrpc\":\"2.0\",\"id\":12,\"result\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"sumeru\",\"version\":\"0.4.6\"}}}"
+    ]
+   }
+  ],
+  "exit": 0,
+  "stderr": ""
+ },
+ {
+  "name": "default_session",
+  "args": [],
+  "steps": [
+   {
+    "send": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"golden\",\"version\":\"0\"}}}",
+    "recv": [
+     "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"sumeru\",\"version\":\"0.4.6\"}}}"
+    ]
+   },
+   {
+    "send": "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"list_mcps\",\"arguments\":{}}}",
+    "recv": [
+     "{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"mcps\\\":[{\\\"enabled\\\":true,\\\"id\\\":\\\"a\\\",\\\"name\\\":\\\"Alpha\\\",\\\"transport\\\":\\\"stdio\\\"},{\\\"enabled\\\":true,\\\"id\\\":\\\"b\\\",\\\"name\\\":\\\"Beta\\\",\\\"transport\\\":\\\"http\\\"},{\\\"enabled\\\":false,\\\"id\\\":\\\"off\\\",\\\"name\\\":\\\"Off\\\",\\\"transport\\\":\\\"stdio\\\"}]}\"}],\"structuredContent\":{\"mcps\":[{\"enabled\":true,\"id\":\"a\",\"name\":\"Alpha\",\"transport\":\"stdio\"},{\"enabled\":true,\"id\":\"b\",\"name\":\"Beta\",\"transport\":\"http\"},{\"enabled\":false,\"id\":\"off\",\"name\":\"Off\",\"transport\":\"stdio\"}]},\"isError\":false}}"
+    ]
+   },
+   {
+    "send": "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"list_mcp_tools\",\"arguments\":{\"mcp_id\":\"zzz\"}}}",
+    "recv": [
+     "{\"jsonrpc\":\"2.0\",\"id\":3,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"error\\\":\\\"unknown mcp_id\\\"}\"}],\"structuredContent\":{\"error\":\"unknown mcp_id\"},\"isError\":true}}"
+    ]
+   }
+  ],
+  "exit": 0,
+  "stderr": ""
+ },
+ {
+  "name": "request_before_initialize",
+  "args": [],
+  "steps": [
+   {
+    "send": "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}",
+    "recv": []
+   },
+   {
+    "send": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"golden\",\"version\":\"0\"}}}",
+    "recv": null
+   }
+  ],
+  "exit": 1,
+  "stderr": "sumeru mcp-stdio: expect initialized request, but received: Some(Request(JsonRpcRequest { jsonrpc: JsonRpcVersion2_0, id: Number(2), request: ListToolsRequest(RequestOptionalParam { method: ListToolsRequestMethod, params: None, extensions: Extensions }) }))"
+ },
+ {
+  "name": "notification_before_initialize",
+  "args": [],
+  "steps": [
+   {
+    "send": "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}",
+    "recv": []
+   },
+   {
+    "send": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"golden\",\"version\":\"0\"}}}",
+    "recv": null
+   }
+  ],
+  "exit": 1,
+  "stderr": "sumeru mcp-stdio: expect initialized request, but received: Some(Notification(JsonRpcNotification { jsonrpc: JsonRpcVersion2_0, notification: InitializedNotification(NotificationNoParam { method: InitializedNotificationMethod, extensions: Extensions }) }))"
+ },
+ {
+  "name": "malformed_before_initialize",
+  "args": [],
+  "steps": [
+   {
+    "send": "{not json",
+    "recv": []
+   },
+   {
+    "send": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"golden\",\"version\":\"0\"}}}",
+    "recv": [
+     "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"sumeru\",\"version\":\"0.4.6\"}}}"
+    ]
+   }
+  ],
+  "exit": 0,
+  "stderr": ""
+ },
+ {
+  "name": "initialize_missing_params",
+  "args": [],
+  "steps": [
+   {
+    "send": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\"}",
+    "recv": []
+   },
+   {
+    "send": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"golden\",\"version\":\"0\"}}}",
+    "recv": null
+   }
+  ],
+  "exit": 1,
+  "stderr": "sumeru mcp-stdio: expect initialized request, but received: Some(Request(JsonRpcRequest { jsonrpc: JsonRpcVersion2_0, id: Number(1), request: CustomRequest(CustomRequest { method: \"initialize\", params: None, extensions: Extensions }) }))"
+ },
+ {
+  "name": "unknown_key",
+  "args": [
+   "--key",
+   "nope"
+  ],
+  "steps": [
+   {
+    "send": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"golden\",\"version\":\"0\"}}}",
+    "recv": []
+   }
+  ],
+  "exit": 1,
+  "stderr": "sumeru mcp-stdio: unknown key \"nope\""
+ }
+]

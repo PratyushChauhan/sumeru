@@ -130,7 +130,7 @@ func repoInstalls(url: String, server: String, env: String) -> [AgentRecipe] {
 
 // MARK: - Keys (keys.js)
 
-/// Inputs: key, mcp id. Outputs: whether the key may reach the MCP (Rust `ApiKey::allows`).
+/// Inputs: key, mcp id. Outputs: whether the key may reach the MCP (the engine's `ApiKey::allows`).
 public func keyAllows(_ key: ApiKey, _ id: String) -> Bool {
     key.mcpIds.contains(id) == (key.mode == .include)
 }

@@ -39,6 +39,8 @@ All three are scoped by the request's API key: MCPs outside it are not listed an
 - Upstream clients connect lazily on first `list_mcp_tools` / `execute_mcp_tool`; an upstream that doesn't finish `initialize` within 30s fails with `<name> did not finish connecting within 30s`
 - Connections are reused until Sumeru quits, the MCP is edited/deleted, or the transport closes
 - Tool execution is never auto-retried after an ambiguous failure
+- A tool call may run for up to 60 minutes; an HTTP MCP that sends nothing for 60 seconds fails sooner
+- HTTPS MCPs and OAuth go through the proxy in `HTTPS_PROXY` or `ALL_PROXY` (`http://[user:password@]host:port`), except hosts in `NO_PROXY`. Sumeru reads its own environment, so an app opened from the Dock or a launcher doesn't see variables set in your shell profile
 
 ## Storage and security
 

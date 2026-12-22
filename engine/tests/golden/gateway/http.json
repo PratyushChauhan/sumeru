@@ -1,0 +1,6055 @@
+[
+ {
+  "name": "initialize",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"golden\",\"version\":\"0\"}}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "143"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"sumeru\",\"version\":\"0.4.6\"}}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "initialize_no_version_header",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2024-11-05\",\"capabilities\":{},\"clientInfo\":{\"name\":\"golden\",\"version\":\"0\"}}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "143"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"protocolVersion\":\"2024-11-05\",\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"sumeru\",\"version\":\"0.4.6\"}}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "initialize_future_version",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2099-01-01\",\"capabilities\":{},\"clientInfo\":{\"name\":\"golden\",\"version\":\"0\"}}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "143"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"protocolVersion\":\"2025-11-25\",\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"sumeru\",\"version\":\"0.4.6\"}}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "initialize_header_mismatch",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-03-26\",\"capabilities\":{},\"clientInfo\":{\"name\":\"golden\",\"version\":\"0\"}}}"
+  },
+  "response": {
+   "status": 400,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "180"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32600,\"message\":\"Invalid Request: MCP-Protocol-Version header (2025-06-18) does not match initialize params.protocolVersion (2025-03-26)\"}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "initialize_missing_params",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\"}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "71"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32601,\"message\":\"initialize\"}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "initialized_notification",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}"
+  },
+  "response": {
+   "status": 202,
+   "headers": [
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "0"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": ""
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "unknown_notification",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/whatever\",\"params\":{\"x\":1}}"
+  },
+  "response": {
+   "status": 202,
+   "headers": [
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "0"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": ""
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "client_response",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":5,\"result\":{}}"
+  },
+  "response": {
+   "status": 202,
+   "headers": [
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "0"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": ""
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "client_error",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":5,\"error\":{\"code\":-1,\"message\":\"x\"}}"
+  },
+  "response": {
+   "status": 202,
+   "headers": [
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "0"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": ""
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "ping",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "36"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":3,\"result\":{}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "ping_string_id",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":\"abc\",\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "40"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":\"abc\",\"result\":{}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "ping_with_params",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"ping\",\"params\":{}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "36"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":3,\"result\":{}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "tools_list",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "826"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"tools\":[{\"name\":\"execute_mcp_tool\",\"description\":\"Execute a tool on a configured MCP server\",\"inputSchema\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"properties\":{\"arguments\":{\"additionalProperties\":true,\"default\":null,\"type\":[\"object\",\"null\"]},\"mcp_id\":{\"type\":\"string\"},\"tool_name\":{\"type\":\"string\"}},\"required\":[\"mcp_id\",\"tool_name\"],\"type\":\"object\"}},{\"name\":\"list_mcp_tools\",\"description\":\"List tools exposed by a configured MCP server\",\"inputSchema\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"properties\":{\"mcp_id\":{\"description\":\"Stable MCP identifier.\",\"type\":\"string\"}},\"required\":[\"mcp_id\"],\"type\":\"object\"}},{\"name\":\"list_mcps\",\"description\":\"List configured MCP servers available through Sumeru\",\"inputSchema\":{\"properties\":{},\"type\":\"object\"}}]}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "tools_list_cursor",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\",\"params\":{\"cursor\":\"x\"}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "826"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"tools\":[{\"name\":\"execute_mcp_tool\",\"description\":\"Execute a tool on a configured MCP server\",\"inputSchema\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"properties\":{\"arguments\":{\"additionalProperties\":true,\"default\":null,\"type\":[\"object\",\"null\"]},\"mcp_id\":{\"type\":\"string\"},\"tool_name\":{\"type\":\"string\"}},\"required\":[\"mcp_id\",\"tool_name\"],\"type\":\"object\"}},{\"name\":\"list_mcp_tools\",\"description\":\"List tools exposed by a configured MCP server\",\"inputSchema\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"properties\":{\"mcp_id\":{\"description\":\"Stable MCP identifier.\",\"type\":\"string\"}},\"required\":[\"mcp_id\"],\"type\":\"object\"}},{\"name\":\"list_mcps\",\"description\":\"List configured MCP servers available through Sumeru\",\"inputSchema\":{\"properties\":{},\"type\":\"object\"}}]}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "list_mcps",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"list_mcps\",\"arguments\":{}}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "538"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"mcps\\\":[{\\\"enabled\\\":true,\\\"id\\\":\\\"a\\\",\\\"name\\\":\\\"Alpha\\\",\\\"transport\\\":\\\"stdio\\\"},{\\\"enabled\\\":true,\\\"id\\\":\\\"b\\\",\\\"name\\\":\\\"Beta\\\",\\\"transport\\\":\\\"http\\\"},{\\\"enabled\\\":false,\\\"id\\\":\\\"off\\\",\\\"name\\\":\\\"Off\\\",\\\"transport\\\":\\\"stdio\\\"}]}\"}],\"structuredContent\":{\"mcps\":[{\"enabled\":true,\"id\":\"a\",\"name\":\"Alpha\",\"transport\":\"stdio\"},{\"enabled\":true,\"id\":\"b\",\"name\":\"Beta\",\"transport\":\"http\"},{\"enabled\":false,\"id\":\"off\",\"name\":\"Off\",\"transport\":\"stdio\"}]},\"isError\":false}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "list_mcps_no_arguments",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"list_mcps\"}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "538"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"mcps\\\":[{\\\"enabled\\\":true,\\\"id\\\":\\\"a\\\",\\\"name\\\":\\\"Alpha\\\",\\\"transport\\\":\\\"stdio\\\"},{\\\"enabled\\\":true,\\\"id\\\":\\\"b\\\",\\\"name\\\":\\\"Beta\\\",\\\"transport\\\":\\\"http\\\"},{\\\"enabled\\\":false,\\\"id\\\":\\\"off\\\",\\\"name\\\":\\\"Off\\\",\\\"transport\\\":\\\"stdio\\\"}]}\"}],\"structuredContent\":{\"mcps\":[{\"enabled\":true,\"id\":\"a\",\"name\":\"Alpha\",\"transport\":\"stdio\"},{\"enabled\":true,\"id\":\"b\",\"name\":\"Beta\",\"transport\":\"http\"},{\"enabled\":false,\"id\":\"off\",\"name\":\"Off\",\"transport\":\"stdio\"}]},\"isError\":false}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "list_mcps_scoped",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${SCOPED}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"list_mcps\",\"arguments\":{}}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "268"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"mcps\\\":[{\\\"enabled\\\":true,\\\"id\\\":\\\"a\\\",\\\"name\\\":\\\"Alpha\\\",\\\"transport\\\":\\\"stdio\\\"}]}\"}],\"structuredContent\":{\"mcps\":[{\"enabled\":true,\"id\":\"a\",\"name\":\"Alpha\",\"transport\":\"stdio\"}]},\"isError\":false}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "list_mcp_tools_ok",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"list_mcp_tools\",\"arguments\":{\"mcp_id\":\"a\"}}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "542"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"tools\\\":[{\\\"description\\\":\\\"Echo\\\",\\\"inputSchema\\\":{\\\"properties\\\":{\\\"text\\\":{\\\"type\\\":\\\"string\\\"}},\\\"type\\\":\\\"object\\\"},\\\"name\\\":\\\"echo\\\"},{\\\"description\\\":\\\"Object result\\\",\\\"inputSchema\\\":{\\\"type\\\":\\\"object\\\"},\\\"name\\\":\\\"obj\\\"}]}\"}],\"structuredContent\":{\"tools\":[{\"description\":\"Echo\",\"inputSchema\":{\"properties\":{\"text\":{\"type\":\"string\"}},\"type\":\"object\"},\"name\":\"echo\"},{\"description\":\"Object result\",\"inputSchema\":{\"type\":\"object\"},\"name\":\"obj\"}]},\"isError\":false}}"
+  },
+  "needs_pool": true
+ },
+ {
+  "name": "list_mcp_tools_disabled",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"list_mcp_tools\",\"arguments\":{\"mcp_id\":\"off\"}}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "167"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"error\\\":\\\"mcp is disabled\\\"}\"}],\"structuredContent\":{\"error\":\"mcp is disabled\"},\"isError\":true}}"
+  },
+  "needs_pool": true
+ },
+ {
+  "name": "list_mcp_tools_unreachable",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"list_mcp_tools\",\"arguments\":{\"mcp_id\":\"b\"}}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "703"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"error\\\":\\\"Send message error Transport [rmcp::transport::worker::WorkerTransport<rmcp::transport::streamable_http_client::StreamableHttpClientWorker<reqwest::async_impl::client::Client>>] error: Client error: error sending request for url (http://127.0.0.1:9/mcp), when send initialize request\\\"}\"}],\"structuredContent\":{\"error\":\"Send message error Transport [rmcp::transport::worker::WorkerTransport<rmcp::transport::streamable_http_client::StreamableHttpClientWorker<reqwest::async_impl::client::Client>>] error: Client error: error sending request for url (http://127.0.0.1:9/mcp), when send initialize request\"},\"isError\":true}}"
+  },
+  "needs_pool": true
+ },
+ {
+  "name": "list_mcp_tools_unknown",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"list_mcp_tools\",\"arguments\":{\"mcp_id\":\"zzz\"}}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "165"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"error\\\":\\\"unknown mcp_id\\\"}\"}],\"structuredContent\":{\"error\":\"unknown mcp_id\"},\"isError\":true}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "list_mcp_tools_scoped_blocked",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${SCOPED}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"list_mcp_tools\",\"arguments\":{\"mcp_id\":\"b\"}}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "165"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"error\\\":\\\"unknown mcp_id\\\"}\"}],\"structuredContent\":{\"error\":\"unknown mcp_id\"},\"isError\":true}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "list_mcp_tools_missing_arg",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"list_mcp_tools\",\"arguments\":{}}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "144"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"failed to deserialize parameters: missing field `mcp_id`\"}],\"isError\":true}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "list_mcp_tools_no_arguments",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"list_mcp_tools\"}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "144"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"failed to deserialize parameters: missing field `mcp_id`\"}],\"isError\":true}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "list_mcp_tools_wrong_type",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"list_mcp_tools\",\"arguments\":{\"mcp_id\":5}}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "166"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"failed to deserialize parameters: invalid type: integer `5`, expected a string\"}],\"isError\":true}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "list_mcp_tools_extra_arg",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"list_mcp_tools\",\"arguments\":{\"mcp_id\":\"zzz\",\"x\":1}}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "165"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"error\\\":\\\"unknown mcp_id\\\"}\"}],\"structuredContent\":{\"error\":\"unknown mcp_id\"},\"isError\":true}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "execute_array_result",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"execute_mcp_tool\",\"arguments\":{\"mcp_id\":\"a\",\"tool_name\":\"echo\",\"arguments\":{\"text\":\"hi\"}}}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "128"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"text\\\": \\\"hi\\\"}\"}],\"structuredContent\":{\"result\":[1,2]}}}"
+  },
+  "needs_pool": true
+ },
+ {
+  "name": "execute_object_result",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"execute_mcp_tool\",\"arguments\":{\"mcp_id\":\"a\",\"tool_name\":\"obj\"}}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "123"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"ok\"}],\"structuredContent\":{\"ok\":true},\"isError\":false}}"
+  },
+  "needs_pool": true
+ },
+ {
+  "name": "execute_null_arguments",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"execute_mcp_tool\",\"arguments\":{\"mcp_id\":\"zzz\",\"tool_name\":\"x\",\"arguments\":null}}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "165"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"error\\\":\\\"unknown mcp_id\\\"}\"}],\"structuredContent\":{\"error\":\"unknown mcp_id\"},\"isError\":true}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "execute_unknown",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"execute_mcp_tool\",\"arguments\":{\"mcp_id\":\"zzz\",\"tool_name\":\"x\"}}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "165"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"error\\\":\\\"unknown mcp_id\\\"}\"}],\"structuredContent\":{\"error\":\"unknown mcp_id\"},\"isError\":true}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "execute_disabled",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"execute_mcp_tool\",\"arguments\":{\"mcp_id\":\"off\",\"tool_name\":\"x\"}}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "167"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"error\\\":\\\"mcp is disabled\\\"}\"}],\"structuredContent\":{\"error\":\"mcp is disabled\"},\"isError\":true}}"
+  },
+  "needs_pool": true
+ },
+ {
+  "name": "execute_scoped_blocked",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${SCOPED}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"execute_mcp_tool\",\"arguments\":{\"mcp_id\":\"b\",\"tool_name\":\"x\"}}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "165"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"error\\\":\\\"unknown mcp_id\\\"}\"}],\"structuredContent\":{\"error\":\"unknown mcp_id\"},\"isError\":true}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "execute_missing_tool_name",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"execute_mcp_tool\",\"arguments\":{\"mcp_id\":\"a\"}}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "147"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"failed to deserialize parameters: missing field `tool_name`\"}],\"isError\":true}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "execute_arguments_not_object",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"execute_mcp_tool\",\"arguments\":{\"mcp_id\":\"a\",\"tool_name\":\"x\",\"arguments\":[1]}}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "160"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"failed to deserialize parameters: invalid type: sequence, expected a map\"}],\"isError\":true}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "tools_call_unknown_tool",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"nope\",\"arguments\":{}}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "75"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"error\":{\"code\":-32602,\"message\":\"tool not found\"}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "tools_call_missing_name",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"arguments\":{}}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "71"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"error\":{\"code\":-32601,\"message\":\"tools/call\"}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "tools_call_arguments_not_object",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"list_mcps\",\"arguments\":[1]}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "71"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"error\":{\"code\":-32601,\"message\":\"tools/call\"}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "unknown_method",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"foo/bar\",\"params\":{\"x\":1}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "68"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":7,\"error\":{\"code\":-32601,\"message\":\"foo/bar\"}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "resources_list",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"resources/list\"}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "50"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{\"resources\":[]}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "resources_templates_list",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"resources/templates/list\"}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "58"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{\"resourceTemplates\":[]}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "resources_read",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"resources/read\",\"params\":{\"uri\":\"x\"}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "75"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":7,\"error\":{\"code\":-32601,\"message\":\"resources/read\"}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "prompts_list",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"prompts/list\"}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "48"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{\"prompts\":[]}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "prompts_get",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"prompts/get\",\"params\":{\"name\":\"x\"}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "72"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":7,\"error\":{\"code\":-32601,\"message\":\"prompts/get\"}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "completion_complete",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"completion/complete\",\"params\":{\"ref\":{\"type\":\"ref/prompt\",\"name\":\"x\"},\"argument\":{\"name\":\"a\",\"value\":\"b\"}}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "62"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{\"completion\":{\"values\":[]}}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "logging_set_level",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"logging/setLevel\",\"params\":{\"level\":\"info\"}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "77"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":7,\"error\":{\"code\":-32601,\"message\":\"logging/setLevel\"}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "malformed_body",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{not json"
+  },
+  "response": {
+   "status": 415,
+   "headers": [
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "72"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "fail to deserialize request body key must be a string at line 1 column 2"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "empty_body",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": ""
+  },
+  "response": {
+   "status": 415,
+   "headers": [
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "77"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "fail to deserialize request body EOF while parsing a value at line 1 column 0"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "not_jsonrpc",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"hello\":1}"
+  },
+  "response": {
+   "status": 415,
+   "headers": [
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "95"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "fail to deserialize request body data did not match any variant of untagged enum JsonRpcMessage"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "missing_jsonrpc_field",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"id\":1,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 415,
+   "headers": [
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "95"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "fail to deserialize request body data did not match any variant of untagged enum JsonRpcMessage"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "wrong_jsonrpc_version",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"1.0\",\"id\":1,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 415,
+   "headers": [
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "95"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "fail to deserialize request body data did not match any variant of untagged enum JsonRpcMessage"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "batch",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "[{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}]"
+  },
+  "response": {
+   "status": 415,
+   "headers": [
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "95"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "fail to deserialize request body data did not match any variant of untagged enum JsonRpcMessage"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "no_accept",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 406,
+   "headers": [
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "78"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "Not Acceptable: Client must accept both application/json and text/event-stream"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "accept_json_only",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 406,
+   "headers": [
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "78"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "Not Acceptable: Client must accept both application/json and text/event-stream"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "wrong_content_type",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "text/plain"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 415,
+   "headers": [
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "61"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "Unsupported Media Type: Content-Type must be application/json"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "content_type_charset",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json; charset=utf-8"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "36"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "bad_protocol_header",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "1999-01-01"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 400,
+   "headers": [
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "57"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "Bad Request: Unsupported MCP-Protocol-Version: 1999-01-01"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "missing_bearer",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 401,
+   "headers": [
+    [
+     "content-type",
+     "text/plain; charset=utf-8"
+    ],
+    [
+     "www-authenticate",
+     "Bearer"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "12"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "unauthorized"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "wrong_bearer",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer wrong-token"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 401,
+   "headers": [
+    [
+     "content-type",
+     "text/plain; charset=utf-8"
+    ],
+    [
+     "www-authenticate",
+     "Bearer"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "12"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "unauthorized"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "lowercase_bearer",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "36"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "uppercase_bearer",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "BEARER ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 401,
+   "headers": [
+    [
+     "content-type",
+     "text/plain; charset=utf-8"
+    ],
+    [
+     "www-authenticate",
+     "Bearer"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "12"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "unauthorized"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "basic_auth",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Basic abc"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 401,
+   "headers": [
+    [
+     "content-type",
+     "text/plain; charset=utf-8"
+    ],
+    [
+     "www-authenticate",
+     "Bearer"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "12"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "unauthorized"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "origin",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ],
+    [
+     "Origin",
+     "http://evil.example"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 403,
+   "headers": [
+    [
+     "content-type",
+     "text/plain; charset=utf-8"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "39"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "browser Origin requests are not allowed"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "origin_no_bearer",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ],
+    [
+     "Origin",
+     "null"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 403,
+   "headers": [
+    [
+     "content-type",
+     "text/plain; charset=utf-8"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "39"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "browser Origin requests are not allowed"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "host_evil",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "evil.example"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 403,
+   "headers": [
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "37"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "Forbidden: Host header is not allowed"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "host_evil_no_bearer",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "evil.example"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 401,
+   "headers": [
+    [
+     "content-type",
+     "text/plain; charset=utf-8"
+    ],
+    [
+     "www-authenticate",
+     "Bearer"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "12"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "unauthorized"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "host_localhost_port",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "localhost:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "36"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "host_localhost",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "localhost"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "36"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "host_other_port",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:9999"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "36"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "host_uppercase",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "LOCALHOST:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "36"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "host_ipv6",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "[::1]:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 403,
+   "headers": [
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "37"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "Forbidden: Host header is not allowed"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "host_invalid",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "a b"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 400,
+   "headers": [
+    [
+     "content-type",
+     "text/plain; charset=utf-8"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "32"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "Bad Request: Invalid Host header"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "get_sse",
+  "request": {
+   "method": "GET",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "text/event-stream"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": null
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "text/event-stream"
+    ],
+    [
+     "cache-control",
+     "no-cache"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "transfer-encoding",
+     "chunked"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "D\r\n: connected\n\n\r\n"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "get_sse_no_accept",
+  "request": {
+   "method": "GET",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": null
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "text/event-stream"
+    ],
+    [
+     "cache-control",
+     "no-cache"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "transfer-encoding",
+     "chunked"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "D\r\n: connected\n\n\r\n"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "get_sse_evil_host",
+  "request": {
+   "method": "GET",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "evil.example"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "text/event-stream"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": null
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "text/event-stream"
+    ],
+    [
+     "cache-control",
+     "no-cache"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "transfer-encoding",
+     "chunked"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "D\r\n: connected\n\n\r\n"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "get_no_bearer",
+  "request": {
+   "method": "GET",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Accept",
+     "text/event-stream"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": null
+  },
+  "response": {
+   "status": 401,
+   "headers": [
+    [
+     "content-type",
+     "text/plain; charset=utf-8"
+    ],
+    [
+     "www-authenticate",
+     "Bearer"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "12"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "unauthorized"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "delete",
+  "request": {
+   "method": "DELETE",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ],
+    [
+     "Mcp-Session-Id",
+     "x"
+    ]
+   ],
+   "body": null
+  },
+  "response": {
+   "status": 405,
+   "headers": [
+    [
+     "allow",
+     "POST"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "18"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "Method Not Allowed"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "put",
+  "request": {
+   "method": "PUT",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 405,
+   "headers": [
+    [
+     "allow",
+     "POST"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "18"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "Method Not Allowed"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "options",
+  "request": {
+   "method": "OPTIONS",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": null
+  },
+  "response": {
+   "status": 405,
+   "headers": [
+    [
+     "allow",
+     "POST"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "18"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "Method Not Allowed"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "other_path",
+  "request": {
+   "method": "POST",
+   "path": "/other",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 404,
+   "headers": [
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "0"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": ""
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "other_path_no_bearer",
+  "request": {
+   "method": "POST",
+   "path": "/other",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 401,
+   "headers": [
+    [
+     "content-type",
+     "text/plain; charset=utf-8"
+    ],
+    [
+     "www-authenticate",
+     "Bearer"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "12"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "unauthorized"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "subpath",
+  "request": {
+   "method": "POST",
+   "path": "/mcp/x",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "36"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "trailing_slash",
+  "request": {
+   "method": "POST",
+   "path": "/mcp/",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "36"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "query_string",
+  "request": {
+   "method": "POST",
+   "path": "/mcp?x=1",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "36"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "id_null",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":null,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 202,
+   "headers": [
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "0"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": ""
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "id_float",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1.5,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 202,
+   "headers": [
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "0"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": ""
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "id_negative",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":-4,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "37"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":-4,\"result\":{}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "id_bool",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":true,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 202,
+   "headers": [
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "0"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": ""
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "ping_params_array",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\",\"params\":[1]}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "36"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "method_number",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":5}"
+  },
+  "response": {
+   "status": 415,
+   "headers": [
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "95"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "fail to deserialize request body data did not match any variant of untagged enum JsonRpcMessage"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "notification_with_id",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"notifications/initialized\"}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "86"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32601,\"message\":\"notifications/initialized\"}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "tools_call_task",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"list_mcps\",\"arguments\":{},\"task\":{}}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "104"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32602,\"message\":\"Tool does not support task-based invocation\"}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "tools_call_name_number",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":5}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "71"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32601,\"message\":\"tools/call\"}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "tools_list_cursor_number",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\",\"params\":{\"cursor\":5}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "826"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"tools\":[{\"name\":\"execute_mcp_tool\",\"description\":\"Execute a tool on a configured MCP server\",\"inputSchema\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"properties\":{\"arguments\":{\"additionalProperties\":true,\"default\":null,\"type\":[\"object\",\"null\"]},\"mcp_id\":{\"type\":\"string\"},\"tool_name\":{\"type\":\"string\"}},\"required\":[\"mcp_id\",\"tool_name\"],\"type\":\"object\"}},{\"name\":\"list_mcp_tools\",\"description\":\"List tools exposed by a configured MCP server\",\"inputSchema\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"properties\":{\"mcp_id\":{\"description\":\"Stable MCP identifier.\",\"type\":\"string\"}},\"required\":[\"mcp_id\"],\"type\":\"object\"}},{\"name\":\"list_mcps\",\"description\":\"List configured MCP servers available through Sumeru\",\"inputSchema\":{\"properties\":{},\"type\":\"object\"}}]}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "tools_list_params_null",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\",\"params\":null}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "826"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"tools\":[{\"name\":\"execute_mcp_tool\",\"description\":\"Execute a tool on a configured MCP server\",\"inputSchema\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"properties\":{\"arguments\":{\"additionalProperties\":true,\"default\":null,\"type\":[\"object\",\"null\"]},\"mcp_id\":{\"type\":\"string\"},\"tool_name\":{\"type\":\"string\"}},\"required\":[\"mcp_id\",\"tool_name\"],\"type\":\"object\"}},{\"name\":\"list_mcp_tools\",\"description\":\"List tools exposed by a configured MCP server\",\"inputSchema\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"properties\":{\"mcp_id\":{\"description\":\"Stable MCP identifier.\",\"type\":\"string\"}},\"required\":[\"mcp_id\"],\"type\":\"object\"}},{\"name\":\"list_mcps\",\"description\":\"List configured MCP servers available through Sumeru\",\"inputSchema\":{\"properties\":{},\"type\":\"object\"}}]}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "tasks_list",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tasks/list\"}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "71"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32601,\"message\":\"tasks/list\"}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "resources_subscribe",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"resources/subscribe\",\"params\":{\"uri\":\"x\"}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "80"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32601,\"message\":\"resources/subscribe\"}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "resources_list_bad_cursor",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"resources/list\",\"params\":{\"cursor\":1}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "50"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"resources\":[]}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "completion_bad",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"completion/complete\",\"params\":{}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "80"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32601,\"message\":\"completion/complete\"}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "initialize_bad_client_info",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"x\"}}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "71"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32601,\"message\":\"initialize\"}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "initialize_no_capabilities",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"clientInfo\":{\"name\":\"x\",\"version\":\"1\"}}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "71"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32601,\"message\":\"initialize\"}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "initialize_version_number",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":5,\"capabilities\":{},\"clientInfo\":{\"name\":\"x\",\"version\":\"1\"}}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "71"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32601,\"message\":\"initialize\"}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "execute_tool_name_number",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"execute_mcp_tool\",\"arguments\":{\"mcp_id\":\"a\",\"tool_name\":5}}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "166"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"failed to deserialize parameters: invalid type: integer `5`, expected a string\"}],\"isError\":true}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "list_mcp_tools_null",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"list_mcp_tools\",\"arguments\":{\"mcp_id\":null}}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "159"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"failed to deserialize parameters: invalid type: null, expected a string\"}],\"isError\":true}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "list_mcp_tools_bool",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"list_mcp_tools\",\"arguments\":{\"mcp_id\":true}}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "169"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"failed to deserialize parameters: invalid type: boolean `true`, expected a string\"}],\"isError\":true}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "list_mcp_tools_object",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"list_mcp_tools\",\"arguments\":{\"mcp_id\":{}}}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "158"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"failed to deserialize parameters: invalid type: map, expected a string\"}],\"isError\":true}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "list_mcp_tools_float",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"list_mcp_tools\",\"arguments\":{\"mcp_id\":1.5}}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "175"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"failed to deserialize parameters: invalid type: floating point `1.5`, expected a string\"}],\"isError\":true}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "list_mcp_tools_string_escape",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"list_mcp_tools\",\"arguments\":{\"mcp_id\":5,\"z\":\"\\u00e9\\n/\"}}}"
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "166"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"failed to deserialize parameters: invalid type: integer `5`, expected a string\"}],\"isError\":true}}"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "trailing_garbage",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"} x"
+  },
+  "response": {
+   "status": 415,
+   "headers": [
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "72"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "fail to deserialize request body trailing characters at line 1 column 42"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "get_other",
+  "request": {
+   "method": "GET",
+   "path": "/other",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "text/event-stream"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": null
+  },
+  "response": {
+   "status": 200,
+   "headers": [
+    [
+     "content-type",
+     "text/event-stream"
+    ],
+    [
+     "cache-control",
+     "no-cache"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "transfer-encoding",
+     "chunked"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "D\r\n: connected\n\n\r\n"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "head",
+  "request": {
+   "method": "HEAD",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": null
+  },
+  "response": {
+   "status": 405,
+   "headers": [
+    [
+     "allow",
+     "POST"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "18"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": ""
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "no_host",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 400,
+   "headers": [
+    [
+     "content-type",
+     "text/plain; charset=utf-8"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "32"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "Bad Request: missing Host header"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "mcpx_path",
+  "request": {
+   "method": "POST",
+   "path": "/mcpx",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 404,
+   "headers": [
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "0"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": ""
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "notif_bad_pv",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "x"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}"
+  },
+  "response": {
+   "status": 400,
+   "headers": [
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "48"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "Bad Request: Unsupported MCP-Protocol-Version: x"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "bad_json_bad_pv",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "x"
+    ]
+   ],
+   "body": "{x"
+  },
+  "response": {
+   "status": 415,
+   "headers": [
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "72"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "fail to deserialize request body key must be a string at line 1 column 2"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "bearer_extra_space",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer  ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 401,
+   "headers": [
+    [
+     "content-type",
+     "text/plain; charset=utf-8"
+    ],
+    [
+     "www-authenticate",
+     "Bearer"
+    ],
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "12"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "unauthorized"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "accept_wildcard",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "*/*"
+    ],
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 406,
+   "headers": [
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "78"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "Not Acceptable: Client must accept both application/json and text/event-stream"
+  },
+  "needs_pool": false
+ },
+ {
+  "name": "content_type_upper",
+  "request": {
+   "method": "POST",
+   "path": "/mcp",
+   "headers": [
+    [
+     "Host",
+     "127.0.0.1:7341"
+    ],
+    [
+     "Authorization",
+     "Bearer ${DEFAULT}"
+    ],
+    [
+     "Accept",
+     "application/json, text/event-stream"
+    ],
+    [
+     "Content-Type",
+     "Application/JSON"
+    ],
+    [
+     "MCP-Protocol-Version",
+     "2025-06-18"
+    ]
+   ],
+   "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"
+  },
+  "response": {
+   "status": 415,
+   "headers": [
+    [
+     "connection",
+     "close"
+    ],
+    [
+     "content-length",
+     "61"
+    ],
+    [
+     "date",
+     "<volatile>"
+    ]
+   ],
+   "body": "Unsupported Media Type: Content-Type must be application/json"
+  },
+  "needs_pool": false
+ }
+]

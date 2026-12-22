@@ -39,7 +39,7 @@ jobs:
 
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: src-tauri/resources/docs
+          path: docs/.vitepress/dist
 
   deploy:
     needs: build

@@ -2,7 +2,7 @@ import Foundation
 
 /// Anything that answers Sumeru API calls: the real `sumeru engine` process, or a mock.
 public protocol Engine: Sendable {
-    /// Inputs: method name (Rust `api::dispatch`), JSON-encodable params.
+    /// Inputs: method name (`api::dispatch` in engine/src/api/api.cpp), JSON-encodable params.
     /// Outputs: the raw JSON `result`, or throws `EngineError` with the engine's message.
     func raw(_ method: String, _ params: (any Encodable & Sendable)?) async throws -> Data
 }

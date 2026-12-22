@@ -1,6 +1,6 @@
 # Run at startup
 
-1. Prefer an **installed / release** build (not `tauri dev`)
+1. Prefer an **installed / release** build (not a development build)
 2. Open Sumeru → **Configure**
 3. Enable **Run at system startup**
 4. Log out and back in (or reboot)

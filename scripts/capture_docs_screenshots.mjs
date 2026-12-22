@@ -1,5 +1,5 @@
 /**
- * Capture docs/README UI screenshots via Vite + mocked Tauri IPC.
+ * Capture docs/README UI screenshots via Vite + a mocked desktop host (`window.__sumeru`).
  * Inputs: optional BASE_URL (default http://127.0.0.1:1420).
  * Outputs: PNGs under docs/public/images/.
  */
@@ -79,17 +79,9 @@ await page.addInitScript(
       servers,
       autostart: false,
     };
-    window.__TAURI_INTERNALS__ = {
-      metadata: {
-        currentWindow: { label: "main" },
-        currentWebview: { windowLabel: "main", label: "main" },
-      },
-      transformCallback: () => 0,
-      unregisterCallback: () => {},
-      convertFileSrc: (p) => p,
-      // App commands arrive as `api` { method, params }; window/autostart/docs stay direct.
-      invoke: async (name, args) => {
-        const cmd = name === "api" ? args.method : name;
+    // Stands in for the Linux host's bridge (linux/src/host.cpp): every command is one `api` call.
+    window.__sumeru = {
+      api: async (cmd) => {
         switch (cmd) {
           case "get_status":
             return { running: state.running, endpoint: state.endpoint };
@@ -123,8 +115,8 @@ await page.addInitScript(
               label: "Sign in",
             };
           default:
-            if (String(cmd).startsWith("plugin:window|")) return;
-            throw new Error(`unmocked invoke: ${cmd}`);
+            if (String(cmd).startsWith("window_")) return;
+            throw new Error(`unmocked call: ${cmd}`);
         }
       },
     };

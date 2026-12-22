@@ -1,7 +1,7 @@
 {
   "name": "sumeru",
   "private": true,
-  "version": "0.4.6",
+  "version": "0.5.0",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -15,12 +15,8 @@
     "test": "node --test src/lib/marketplace.test.js src/lib/agents.test.js src/lib/keys.test.js packages/cli/lib/*.test.js",
     "test:mcp": "python3 scripts/mcp_test_client.py --keyring",
     "version:bump": "node scripts/bump-version.mjs",
-    "tauri": "tauri",
     "test:macos": "scripts/test-macos.sh",
     "build:macos": "scripts/build-macos-app.sh"
-  },
-  "dependencies": {
-    "@tauri-apps/api": "^2"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -29,7 +25,6 @@
     "@lucide/svelte": "^1.24.0",
     "@sveltejs/vite-plugin-svelte": "^5",
     "@tailwindcss/vite": "^4.3.0",
-    "@tauri-apps/cli": "^2",
     "bits-ui": "^2.18.1",
     "clsx": "^2.1.1",
     "eslint": "^10.17.0",

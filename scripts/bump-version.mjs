@@ -1,5 +1,5 @@
 /**
- * Bump project version across package/Cargo/README files.
+ * Bump project version across package, CMake and README files.
  * Inputs: argv version (`0.2.12`) or `patch`|`minor`|`major`.
  * Outputs: rewritten version fields; prints old -> new.
  */
@@ -14,8 +14,7 @@ if (!arg) {
   process.exit(1);
 }
 
-const tauriPath = path.join(root, "src-tauri/tauri.conf.json");
-const current = JSON.parse(fs.readFileSync(tauriPath, "utf8")).version;
+const current = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).version;
 const next = resolveVersion(current, arg);
 if (!/^\d+\.\d+\.\d+$/.test(next)) {
   console.error(`invalid version: ${next}`);
@@ -57,44 +56,14 @@ editJson("packages/cli/package.json", (j) => {
   j.version = next;
 });
 
-/** Inputs: relative path. Outputs: first "version" field rewritten in place. */
-function setJsonVersionField(rel) {
+/** Inputs: relative path, pattern, replacement. Outputs: file rewritten in place; skipped if absent. */
+function replaceIn(rel, pattern, replacement) {
   const p = path.join(root, rel);
-  fs.writeFileSync(
-    p,
-    fs
-      .readFileSync(p, "utf8")
-      .replace(/("version"\s*:\s*")[^"]+(")/, `$1${next}$2`),
-  );
+  if (!fs.existsSync(p)) return;
+  fs.writeFileSync(p, fs.readFileSync(p, "utf8").replace(pattern, replacement));
 }
 
-setJsonVersionField("src-tauri/tauri.conf.json");
-
-const cargoToml = path.join(root, "src-tauri/Cargo.toml");
-fs.writeFileSync(
-  cargoToml,
-  fs
-    .readFileSync(cargoToml, "utf8")
-    .replace(/^version = "[^"]+"/m, `version = "${next}"`),
-);
-
-const cargoLock = path.join(root, "src-tauri/Cargo.lock");
-fs.writeFileSync(
-  cargoLock,
-  fs
-    .readFileSync(cargoLock, "utf8")
-    .replace(
-      /(\[\[package\]\]\nname = "sumeru"\nversion = ")[^"]+(")/,
-      `$1${next}$2`,
-    ),
-);
-
-const readme = path.join(root, "README.md");
-fs.writeFileSync(
-  readme,
-  fs
-    .readFileSync(readme, "utf8")
-    .replace(/\(currently `v[^`]+`\)/, `(currently \`v${next}\`)`),
-);
+replaceIn("CMakeLists.txt", /(project\(sumeru VERSION )[\d.]+/, `$1${next}`);
+replaceIn("README.md", /\(currently `v[^`]+`\)/, `(currently \`v${next}\`)`);
 
 console.log(`${current} -> ${next}`);

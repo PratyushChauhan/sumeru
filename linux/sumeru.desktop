@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=sumeru
+Comment=Local MCP funnel desktop app
+Exec=sumeru
+Icon=sumeru
+StartupWMClass=sumeru
+Terminal=false
+Categories=Development;Utility;
