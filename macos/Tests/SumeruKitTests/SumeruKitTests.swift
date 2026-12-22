@@ -165,7 +165,7 @@ let servers = ["a", "b", "c"].map { Server(id: $0, name: $0, enabled: true, tran
         #expect(h == .http(url: "https://x/mcp", headerKeys: [], hasBearer: true))
     }
 
-    @Test func transportJsonMatchesRust() throws {
+    @Test func transportJsonMatchesEngine() throws {
         let json = #"{"kind":"stdio","command":"npx","args":["a"]}"#
         let t = try JSONDecoder().decode(Transport.self, from: Data(json.utf8))
         #expect(t == .stdio(command: "npx", args: ["a"], envKeys: []))
@@ -208,5 +208,36 @@ let servers = ["a", "b", "c"].map { Server(id: $0, name: $0, enabled: true, tran
         try #require(await engine.isReading == false) // unhooked at EOF, not refiring forever
         await engine.stop()
         await #expect(throws: EngineError("Sumeru engine stopped")) { try await call.value }
+    }
+}
+
+/// Payloads as `AppModel` sends them (SumeruUI); keep in sync.
+struct ServerPayload: Encodable, Sendable { let id: String?, name: String, enabled: Bool, transport: Transport, secrets: Secrets }
+struct KeyPayload: Encodable, Sendable { let id: String?, name: String, mode: KeyMode, mcpIds: [String] }
+struct IdPayload: Encodable, Sendable { let id: String }
+
+/// The app's engine client against the real C++ engine. `scripts/test-macos.sh` sets
+/// `SUMERU_ENGINE` with a temp `SUMERU_CONFIG_DIR` and memory secrets; skipped otherwise.
+@Suite struct RealEngine {
+    static let env = ProcessInfo.processInfo.environment
+    static let ready = env["SUMERU_ENGINE"] != nil && env["SUMERU_SECRETS"] == "memory" && env["SUMERU_CONFIG_DIR"] != nil
+
+    @Test(.enabled(if: ready)) func serversAndKeysRoundTrip() async throws {
+        let engine = EngineProcess(executable: URL(filePath: Self.env["SUMERU_ENGINE"] ?? ""))
+        let status: Status = try await engine.call("get_status")
+        #expect(status.endpoint.hasSuffix("/mcp"))
+        let transport = Transport.stdio(command: "npx", args: ["x"], envKeys: ["A"])
+        let id: String = try await engine.call("upsert_server", ServerPayload(id: nil, name: "s", enabled: true, transport: transport, secrets: Secrets(env: ["A": "1"])))
+        let servers: [Server] = try await engine.call("list_servers")
+        #expect(servers.first { $0.id == id }?.transport == transport)
+        let keyId: String = try await engine.call("upsert_key", KeyPayload(id: nil, name: "k", mode: .include, mcpIds: [id]))
+        let keys: [ApiKey] = try await engine.call("list_keys")
+        #expect(keys.contains { $0.id == keyId && $0.mode == .include && $0.mcpIds == [id] && !$0.token.isEmpty })
+        try await engine.run("remove_key", IdPayload(id: keyId))
+        try await engine.run("remove_server", IdPayload(id: id))
+        let after: [Server] = try await engine.call("list_servers")
+        #expect(!after.contains { $0.id == id })
+        await #expect(throws: EngineError.self) { try await engine.run("no_such_method") }
+        await engine.stop()
     }
 }

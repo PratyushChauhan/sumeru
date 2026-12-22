@@ -1,6 +1,6 @@
 // swift-tools-version:5.10
 // Native macOS shell for Sumeru. Builds with the Command Line Tools (`swift build`); no Xcode
-// project. `scripts/build-macos-app.sh` bundles it with the headless Rust engine into Sumeru.app.
+// project. `scripts/build-macos-app.sh` bundles it with the C++ engine (`engine/`) into Sumeru.app.
 import PackageDescription
 
 /// Every target treats compiler warnings as errors (safety rule 10 in AGENTS.md).

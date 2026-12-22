@@ -1,6 +1,6 @@
 /**
  * Inputs: API key `{ mode, mcp_ids }`, mcp id.
- * Outputs: true when the key may reach the MCP (mirrors Rust `ApiKey::allows`).
+ * Outputs: true when the key may reach the MCP (mirrors the engine's `ApiKey::allows`).
  */
 export const keyAllows = (key, id) =>
   (key?.mcp_ids ?? []).includes(id) === (key?.mode === "include");

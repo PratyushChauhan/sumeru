@@ -7,7 +7,7 @@ public struct Status: Codable, Equatable, Sendable {
     public init(running: Bool, endpoint: String) { self.running = running; self.endpoint = endpoint }
 }
 
-/// How Sumeru reaches an upstream MCP (Rust `McpTransport`, tagged by `kind`).
+/// How Sumeru reaches an upstream MCP (the engine's `McpTransport`, tagged by `kind`).
 public enum Transport: Codable, Equatable, Sendable {
     case stdio(command: String, args: [String], envKeys: [String])
     case http(url: String, headerKeys: [String], hasBearer: Bool)

@@ -5,7 +5,7 @@ import { agentServerName, keyAllows, scopeIds, scopeLabel, tokenEnvVar } from ".
 const servers = [{ id: "a" }, { id: "b" }, { id: "c" }];
 
 describe("API key helpers", () => {
-  it("mirrors Rust scope rules", () => {
+  it("mirrors the engine's scope rules", () => {
     assert.equal(keyAllows({ mode: "exclude", mcp_ids: [] }, "a"), true);
     assert.equal(keyAllows({ mode: "exclude", mcp_ids: ["a"] }, "a"), false);
     assert.equal(keyAllows({ mode: "include", mcp_ids: ["a"] }, "a"), true);
