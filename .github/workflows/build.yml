@@ -67,8 +67,10 @@ jobs:
           # GLib keeps some allocations for the process lifetime on purpose.
           ASAN_OPTIONS=detect_leaks=0 xvfb-run -a ctest --test-dir build --output-on-failure -R gui_test
 
-      - name: Package .deb, .rpm and AppImage
-        run: CXX=clang++-20 SKIP_WEB=1 CMAKE_ARGS=-DSUMERU_LINT=OFF scripts/build-linux.sh
+      - name: Package .deb, .rpm and AppImage (like release.yml)
+        run: |
+          docker build -t sumeru-linux -f linux/Dockerfile cmake
+          docker run --rm -v "$PWD:/src" sumeru-linux
 
       - uses: actions/upload-artifact@v4
         with:

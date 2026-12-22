@@ -49,7 +49,18 @@ read PASS.
 
 ## Packages
 
-`scripts/build-linux.sh` writes `.deb`, `.rpm` and an AppImage to `dist-linux/`. The app installs
+`scripts/build-linux.sh` writes `.deb`, `.rpm` and an AppImage to `dist-linux/`. They need at least
+the glibc of the machine that built them, so CI and releases build in `linux/Dockerfile`: Ubuntu
+22.04 (glibc 2.35), clang 20, and libc++ and OpenSSL linked statically. The result runs on Ubuntu
+22.04+, Debian 12+ and other distros with glibc 2.35 and WebKitGTK 4.1.
+
+```sh
+npm ci && npm run build && npm run docs:build
+docker build -t sumeru-linux -f linux/Dockerfile cmake
+docker run --rm -v "$PWD:/src" sumeru-linux
+```
+
+The app installs
 to `/usr/lib/sumeru/` (`sumeru`, `sumeru-gui`, `dist/`, `docs/`), with `/usr/bin/sumeru` linking to
 it, plus `sumeru.desktop` and hicolor icons.
 

@@ -2,9 +2,10 @@
 # Builds the Linux desktop app (C++ `sumeru` engine + `sumeru-gui` host + Svelte UI + docs) and
 # packages it into dist-linux/: .deb and .rpm (CPack, see linux/CMakeLists.txt) and an AppImage
 # (linuxdeploy + its GTK plugin + appimagetool + the type2 runtime, each pinned by SHA-256).
-# Runs on x86_64 or aarch64; build on the oldest distro you support (CI: ubuntu-24.04).
+# Runs on x86_64 or aarch64. The packages need at least the build machine's glibc, so CI and releases
+# run this in linux/Dockerfile (Ubuntu 22.04).
 #
-# CI needs these apt packages:
+# On Ubuntu 24.04, development and packaging need these apt packages:
 #   clang-20 clang-tidy-20 cppcheck ninja-build pkg-config libssl-dev libsecret-1-dev libwebkit2gtk-4.1-dev
 #   libayatana-appindicator3-dev dpkg-dev rpm file patchelf desktop-file-utils squashfs-tools python3
 #   (libclang-rt-20-dev for -DSUMERU_SANITIZE=ON test builds; python3 runs the GUI tests' fake engine; xvfb too for screenshots of the GUI)
@@ -107,5 +108,5 @@ find "$APPDIR" -name 'libwebkit2gtk-4.1.so*' -type f -exec sed -i -e 's|/usr|./.
 find "$APPDIR" -name 'libwayland-*.so*' -delete
 
 ARCH="$ARCH" APPIMAGE_EXTRACT_AND_RUN=1 "$TOOLS/appimagetool" --no-appstream --runtime-file "$TOOLS/runtime" \
-  "$APPDIR" "$OUT/sumeru_$(node -p "require('./package.json').version")_$DEB_ARCH.AppImage"
+  "$APPDIR" "$OUT/sumeru_$(sed -n 's/^set(CPACK_PACKAGE_VERSION "\(.*\)")$/\1/p' "$BUILD/CPackConfig.cmake")_$DEB_ARCH.AppImage"
 ls -l "$OUT"

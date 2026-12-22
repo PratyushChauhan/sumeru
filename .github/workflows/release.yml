@@ -35,7 +35,7 @@ jobs:
           - platform: macos-latest
             binary: dist-macos/sumeru
             cli_suffixes: darwin-arm64 darwin-x64
-          # Svelte UI in the C++ WebKitGTK host + engine (scripts/build-linux.sh).
+          # Svelte UI in the C++ WebKitGTK host + engine (linux/Dockerfile: runs on Ubuntu 22.04+).
           - platform: ubuntu-24.04
             binary: build-linux-release/engine/sumeru
             cli_suffixes: linux-x64
@@ -54,14 +54,8 @@ jobs:
           python-version: "3.12"
 
       - name: Install build tools
+        if: runner.os == 'macOS'
         run: pip install -r cmake/requirements.txt
-
-      - name: Install Linux dependencies (see scripts/build-linux.sh)
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y clang-20 pkg-config libsecret-1-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
-            dpkg-dev rpm file patchelf desktop-file-utils squashfs-tools
 
       - name: Build and upload the native macOS app
         if: runner.os == 'macOS'
@@ -75,10 +69,10 @@ jobs:
         if: runner.os == 'Linux'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CXX: clang++-20
-          CMAKE_ARGS: -DSUMERU_LINT=OFF -DSUMERU_BUNDLED_OPENSSL=ON
         run: |
-          scripts/build-linux.sh
+          npm ci && npm run build && npm run docs:build
+          docker build -t sumeru-linux -f linux/Dockerfile cmake
+          docker run --rm -v "$PWD:/src" sumeru-linux
           gh release upload "v$(jq -r .version package.json)" dist-linux/* --clobber
 
       - name: Upload portable CLI binaries
