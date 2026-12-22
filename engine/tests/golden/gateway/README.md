@@ -28,6 +28,7 @@ Tokens are stored as `${DEFAULT}` and `${SCOPED}`. The test substitutes its own 
 ## What the replay ignores
 
 - The `Date` header value (stored as `<volatile>`). The header itself must be present.
+- `tools/list`: the test adds `sign_in_mcp`, which the Rust gateway never had.
 - `serverInfo.version`: the test substitutes the C++ `kVersion` for the recorded `0.4.6`.
 - The case of the hex chunk size in the SSE stream (`D` from hyper, `d` from Beast).
 - Cases marked `needs_pool` get their answers from upstream MCPs: the test points `a` at

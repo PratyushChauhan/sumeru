@@ -130,6 +130,11 @@ Task<Result<Value>> test_draft(App& app, const std::string& params);
 Task<Result<Value>> probe_mcp_auth(App& app, const std::string& params);
 /// @param sign_in receives the sign-in URL (CLI), or null to open the browser.
 Task<Result<Value>> start_mcp_oauth(App& app, const std::string& params, SignInChannel* sign_in);
+/// Signs in to an MCP through an agent: `{"status": "pending", "url", "message"}` until the user is
+/// done, then `{"status": "signed_in", "tools"}`. Waits up to 45 s for a sign-in already under way.
+Task<Result<Value>> sign_in_mcp(App& app, const std::string& params);
+/// @param app app state. Ends an agent's sign-in, if one waits (the app's own sign-in goes first).
+void cancel_agent_sign_in(App& app);
 /// Opens an http(s), cursor or vscode URL with the desktop's opener.
 Task<Result<Value>> open_url(App& app, const std::string& params);
 /// @return `~/.local/bin/sumeru` when it exists, else this executable's path.

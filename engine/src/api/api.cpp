@@ -19,19 +19,19 @@ namespace {
 enum class Method {
   get_status, list_servers, upsert_server, set_server_enabled, remove_server, start_funnel, stop_funnel,
   list_keys, upsert_key, remove_key, set_key_access, rotate_key, test_server, test_draft, probe_mcp_auth,
-  start_mcp_oauth, open_url, mcp_stdio_command,
+  start_mcp_oauth, sign_in_mcp, open_url, mcp_stdio_command,
 };
 
 /// @param name command name. @return its Method, if known (the one place a name is matched).
 std::optional<Method> parse_method(std::string_view name) {
   using enum Method;
-  static constexpr std::array<std::pair<std::string_view, Method>, 18> kNames{{
+  static constexpr std::array<std::pair<std::string_view, Method>, 19> kNames{{
       {"get_status", get_status}, {"list_servers", list_servers}, {"upsert_server", upsert_server},
       {"set_server_enabled", set_server_enabled}, {"remove_server", remove_server}, {"start_funnel", start_funnel},
       {"stop_funnel", stop_funnel}, {"list_keys", list_keys}, {"upsert_key", upsert_key}, {"remove_key", remove_key},
       {"set_key_access", set_key_access}, {"rotate_key", rotate_key}, {"test_server", test_server},
       {"test_draft", test_draft}, {"probe_mcp_auth", probe_mcp_auth}, {"start_mcp_oauth", start_mcp_oauth},
-      {"open_url", open_url}, {"mcp_stdio_command", mcp_stdio_command},
+      {"sign_in_mcp", sign_in_mcp}, {"open_url", open_url}, {"mcp_stdio_command", mcp_stdio_command},
   }};
   const auto it = std::ranges::find(kNames, name, &std::pair<std::string_view, Method>::first);
   return it == kNames.end() ? std::nullopt : std::optional<Method>{it->second};
@@ -61,7 +61,10 @@ Task<Result<Value>> run(App& app, Method method, const std::string& params, Sign
     case Method::test_server: co_return co_await api::test_server(app, params);
     case Method::test_draft: co_return co_await api::test_draft(app, params);
     case Method::probe_mcp_auth: co_return co_await api::probe_mcp_auth(app, params);
-    case Method::start_mcp_oauth: co_return co_await api::start_mcp_oauth(app, params, sign_in);
+    case Method::start_mcp_oauth:
+      api::cancel_agent_sign_in(app);
+      co_return co_await api::start_mcp_oauth(app, params, sign_in);
+    case Method::sign_in_mcp: co_return co_await api::sign_in_mcp(app, params);
     case Method::open_url: co_return co_await api::open_url(app, params);
     case Method::mcp_stdio_command: co_return api::mcp_stdio_command();
   }

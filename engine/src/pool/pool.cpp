@@ -17,6 +17,8 @@ constexpr std::chrono::seconds kCloseTimeout{2};
 /// cannot hold its pool slot (and with it invalidate/clear/stop) forever.
 constexpr std::chrono::seconds kConnectTimeout{30};
 
+constexpr std::string_view kExpired = " session expired; sign in again";
+
 struct Cached {
   std::shared_ptr<McpClient> client;
   std::string fingerprint;
@@ -55,6 +57,8 @@ bool reusable(const std::optional<Cached>& cached, const std::string& fingerprin
 
 }  // namespace
 
+bool needs_sign_in(std::string_view error) { return is_unauthorized(error) || error.contains(kExpired); }
+
 struct Pool::Impl {
   explicit Impl(Services s) : services{std::move(s)} {}
 
@@ -83,7 +87,7 @@ Task<Result<bool>> Pool::Impl::refresh_bearer(const McpServer& server) {
   }
   auto refreshed = co_await refresh(services, http->url, server.id);
   if (!refreshed) {
-    co_return fail(server.name + " session expired; sign in again (" + refreshed.error() + ")");
+    co_return fail(server.name + std::string{kExpired} + " (" + refreshed.error() + ")");
   }
   co_return *refreshed;
 }

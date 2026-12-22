@@ -19,6 +19,8 @@
 
 namespace sumeru {
 
+struct AgentSignIn;  // api/sign_in.cpp
+
 class App {
  public:
   /// @param ctx engine io_context. @param dir config dir (must exist). @param backend secret store.
@@ -56,6 +58,7 @@ class App {
   AsyncMutex lifecycle;  ///< serializes gateway start/stop
   AsyncMutex edits;      ///< serializes config edits (read-modify-save) from the UIs and CLI
   AsyncMutex reloads;    ///< serializes token reloads
+  std::shared_ptr<AgentSignIn> agent_sign_in{};  ///< the sign-in an agent started, if any
   bool exiting = false;
 };
 

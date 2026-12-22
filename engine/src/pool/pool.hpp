@@ -11,9 +11,14 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace sumeru {
+
+/// @param error a pool error. @return true when signing in to the MCP should fix it (a 401, or a
+/// refresh that was rejected).
+bool needs_sign_in(std::string_view error);
 
 class Pool {
  public:

@@ -286,7 +286,7 @@ TEST_CASE("bearer matching is exact") {
   CHECK_FALSE(mcp::key_for_bearer("", key).has_value());
 }
 
-TEST_CASE("tools/list lists the three gateway tools") {
+TEST_CASE("tools/list lists the gateway tools") {
   const auto tools = parse_json<std::vector<Json>>(mcp::tools_json());
   REQUIRE(tools.has_value());
   std::vector<std::string> names;
@@ -294,7 +294,7 @@ TEST_CASE("tools/list lists the three gateway tools") {
     const auto* name = at(tool, {"name"});
     names.push_back(name != nullptr && name->is_string() ? name->get_string() : std::string{});
   }
-  CHECK(names == std::vector<std::string>{"execute_mcp_tool", "list_mcp_tools", "list_mcps"});
+  CHECK(names == std::vector<std::string>{"execute_mcp_tool", "list_mcp_tools", "list_mcps", "sign_in_mcp"});
 }
 
 TEST_CASE("cursor_safe wraps array structured content") {
@@ -352,6 +352,7 @@ TEST_CASE("a scoped key filters and blocks MCPs") {
   const std::string blocked = R"({"mcp_id":"b","tool_name":"x"})";
   CHECK(tool_error(call(port, kScopedToken, "list_mcp_tools", blocked)) == "unknown mcp_id");
   CHECK(tool_error(call(port, kScopedToken, "execute_mcp_tool", blocked)) == "unknown mcp_id");
+  CHECK(tool_error(call(port, kScopedToken, "sign_in_mcp", R"({"mcp_id":"b"})")) == "unknown mcp_id");
   CHECK(call(port, "wrong-token", "list_mcps", "{}").status == 401);
   // In scope, the pool answers; its errors come back as a structured tool error.
   CHECK_FALSE(tool_error(call(port, kScopedToken, "list_mcp_tools", R"({"mcp_id":"a"})")).empty());
@@ -368,6 +369,15 @@ TEST_CASE("the stdio key scopes without HTTP") {
   CHECK_FALSE(mcp::scoped(app, "scoped", "zzz").has_value());
 }
 
+/// @param recorded a Rust reply. @return it with today's version and the tools added since.
+std::string as_now(std::string recorded) {
+  constexpr std::string_view kLastTool = R"("inputSchema":{"properties":{},"type":"object"}}])";
+  const auto tools = mcp::tools_json();
+  const auto added = tools.substr(tools.find(kLastTool.substr(0, kLastTool.size() - 1)));
+  return replace_all(replace_all(std::move(recorded), kLastTool, added), kGoldenVersion,
+                     R"("serverInfo":{"name":"sumeru","version":")" + std::string{kVersion} + "\"}");
+}
+
 /// @param port gateway port. @param c a recorded case. @return nothing; checks the C++ reply matches.
 void replay(unsigned short port, const golden::HttpCase& c) {
   std::vector<std::pair<std::string, std::string>> headers;
@@ -380,17 +390,17 @@ void replay(unsigned short port, const golden::HttpCase& c) {
                                           sse ? ": connected\n\n\r\n" : ""));
   CAPTURE(c.name);
   CHECK(reply.status == c.response.status);
+  const auto expected = as_now(c.response.body);
   std::vector<std::pair<std::string, std::string>> want(c.response.headers.size());
-  std::ranges::transform(c.response.headers, want.begin(), [](const std::vector<std::string>& header) {
-    return std::pair{header.at(0), header.at(0) == "date" ? std::string{"<volatile>"} : header.at(1)};
+  std::ranges::transform(c.response.headers, want.begin(), [&](const std::vector<std::string>& header) {
+    const bool sized = header.at(0) == "content-length" && header.at(1) == std::to_string(c.response.body.size());
+    return std::pair{header.at(0), sized ? std::to_string(expected.size()) : header.at(0) == "date" ? "<volatile>" : header.at(1)};
   });
   auto got = reply.headers;
   std::ranges::for_each(got, [](auto& header) { header.second = header.first == "date" ? "<volatile>" : header.second; });
   std::ranges::sort(want);
   std::ranges::sort(got);
   CHECK(got == want);
-  const auto expected = replace_all(c.response.body, kGoldenVersion,
-                                    R"("serverInfo":{"name":"sumeru","version":")" + std::string{kVersion} + "\"}");
   auto lower = [](std::string text) {
     std::ranges::transform(text, text.begin(), [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
     return text;
@@ -473,7 +483,7 @@ void replay_stdio(Harness& h, const golden::StdioCase& c) {
     CHECK(::write(to_server[1], line.data(), line.size()) == static_cast<ssize_t>(line.size()));
     auto want = *step.recv;
     for (auto& text : want) {
-      text = replace_all(text, kGoldenVersion, R"("serverInfo":{"name":"sumeru","version":")" + std::string{kVersion} + "\"}");
+      text = as_now(std::move(text));
     }
     CHECK(read_lines(from_server[0], want.size()) == want);
   }

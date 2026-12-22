@@ -24,15 +24,16 @@
 
 ## Gateway tools
 
-Sumeru exposes exactly three MCP tools:
+Sumeru exposes exactly four MCP tools:
 
 | Tool | Inputs | Outputs |
 | --- | --- | --- |
 | `list_mcps` | none | configured MCP ids, names, transports, enabled flags |
 | `list_mcp_tools` | `mcp_id` | upstream tool names, descriptions, schemas |
 | `execute_mcp_tool` | `mcp_id`, `tool_name`, `arguments?` | upstream `CallToolResult` |
+| `sign_in_mcp` | `mcp_id`, `callback_url?` | a sign-in link, then `signed_in` once the user is done ([OAuth](./oauth.md#sign-in-from-your-agent)) |
 
-All three are scoped by the request's API key: MCPs outside it are not listed and return `unknown mcp_id`.
+All four are scoped by the request's API key: MCPs outside it are not listed and return `unknown mcp_id`.
 
 ## Lifecycle
 

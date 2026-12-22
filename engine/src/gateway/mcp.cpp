@@ -1,5 +1,6 @@
 #include "gateway/mcp.hpp"
 
+#include "api/api.hpp"
 #include "app/app.hpp"
 #include "core/version.hpp"
 
@@ -48,24 +49,28 @@ constexpr std::array<std::string_view, 9> kStandardNotifications{
     "notifications/prompts/list_changed", "notifications/resources/list_changed", "notifications/resources/updated",
     "notifications/roots/list_changed", "notifications/tools/list_changed"};
 
-/// Exact rmcp tools/list output (schemars schemas, tools sorted by name).
+/// The first three are exact rmcp output (schemars schemas); tools are sorted by name.
 constexpr std::string_view kTools =
-    R"([{"name":"execute_mcp_tool","description":"Execute a tool on a configured MCP server","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"arguments":{"additionalProperties":true,"default":null,"type":["object","null"]},"mcp_id":{"type":"string"},"tool_name":{"type":"string"}},"required":["mcp_id","tool_name"],"type":"object"}},{"name":"list_mcp_tools","description":"List tools exposed by a configured MCP server","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"mcp_id":{"description":"Stable MCP identifier.","type":"string"}},"required":["mcp_id"],"type":"object"}},{"name":"list_mcps","description":"List configured MCP servers available through Sumeru","inputSchema":{"properties":{},"type":"object"}}])";
+    R"([{"name":"execute_mcp_tool","description":"Execute a tool on a configured MCP server","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"arguments":{"additionalProperties":true,"default":null,"type":["object","null"]},"mcp_id":{"type":"string"},"tool_name":{"type":"string"}},"required":["mcp_id","tool_name"],"type":"object"}},{"name":"list_mcp_tools","description":"List tools exposed by a configured MCP server","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"mcp_id":{"description":"Stable MCP identifier.","type":"string"}},"required":["mcp_id"],"type":"object"}},{"name":"list_mcps","description":"List configured MCP servers available through Sumeru","inputSchema":{"properties":{},"type":"object"}},)"
+    R"({"name":"sign_in_mcp","description":"Sign in to a configured MCP server when its tools fail with an authentication error. Returns a link: show it to the user, then call this again to wait until they finish.","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"callback_url":{"default":null,"description":"Only if the user's browser ended on a 127.0.0.1 page that won't load: that page's full address.","type":["string","null"]},"mcp_id":{"type":"string"}},"required":["mcp_id"],"type":"object"}}])";
 
-enum class Tool { list_mcps, list_mcp_tools, execute_mcp_tool };
-constexpr std::array<std::pair<std::string_view, Tool>, 3> kToolNames{{
+enum class Tool { list_mcps, list_mcp_tools, execute_mcp_tool, sign_in_mcp };
+constexpr std::array<std::pair<std::string_view, Tool>, 4> kToolNames{{
     {"list_mcps", Tool::list_mcps},
     {"list_mcp_tools", Tool::list_mcp_tools},
     {"execute_mcp_tool", Tool::execute_mcp_tool},
+    {"sign_in_mcp", Tool::sign_in_mcp},
 }};
 
-/// A tool argument as serde reads it: a required string, or an optional object (`map`).
+/// A tool argument as serde reads it: a string, or an optional object (`map`).
 struct Field {
   std::string_view name;
   bool map = false;
+  bool optional = map;
 };
 constexpr std::array<Field, 1> kListFields{{{"mcp_id"}}};
 constexpr std::array<Field, 3> kExecuteFields{{{"mcp_id"}, {"tool_name"}, {"arguments", true}}};
+constexpr std::array<Field, 2> kSignInFields{{{"mcp_id"}, {"callback_url", false, true}}};
 
 /// @param value any glaze-writable value. @return compact JSON ("null" after a logged write error).
 template <class T>
@@ -215,13 +220,13 @@ std::string unexpected(const Json& value) {
 std::optional<std::string> args_error(const Json::object_t& args, std::span<const Field> fields) {
   for (const auto& [key, value] : args) {
     const auto spec = std::ranges::find(fields, std::string_view{key}, &Field::name);
-    if (spec == fields.end() || (spec->map ? (value.is_null() || value.is_object()) : value.is_string())) {
+    if (spec == fields.end() || (spec->optional && value.is_null()) || (spec->map ? value.is_object() : value.is_string())) {
       continue;
     }
     return "invalid type: " + unexpected(value) + (spec->map ? ", expected a map" : ", expected a string");
   }
   const auto missing = std::ranges::find_if(
-      fields, [&](const Field& spec) { return !spec.map && args.find(spec.name) == args.end(); });
+      fields, [&](const Field& spec) { return !spec.optional && args.find(spec.name) == args.end(); });
   if (missing != fields.end()) {
     return "missing field `" + std::string{missing->name} + "`";
   }
@@ -247,9 +252,11 @@ std::string tool_error(std::string_view message) {
   return std::string{R"({"content":[{"type":"text","text":)"} + dump(std::string{message}) + R"(}],"isError":true})";
 }
 
-/// @param error pool error. @return structured `{"error": <redacted>}` with isError.
+/// @param error pool error. @return structured `{"error": <redacted>}` with isError (and a hint when
+/// signing in should fix it).
 std::string pool_error(std::string_view error) {
-  return structured(R"({"error":)" + dump(redact(error)) + "}", true);
+  const std::string_view hint = needs_sign_in(error) ? R"(,"hint":"call sign_in_mcp with this mcp_id")" : "";
+  return structured(R"({"error":)" + dump(redact(error)) + std::string{hint} + "}", true);
 }
 
 /// @param result upstream CallToolResult. @return it serialized in rmcp's field order.
@@ -320,6 +327,40 @@ Task<std::string> execute_mcp_tool(App& app, const std::string& key_id, const Js
   co_return call_result(cursor_safe_tool_result(std::move(*result)));
 }
 
+/// @param app app state (mcp-stdio's). @param id MCP id. @return after rereading what the engine saved for it.
+Task<void> pick_up_sign_in(App& app, std::string id) {
+  if (auto config = load_config(app.dir)) {
+    app.config = std::move(*config);
+  } else {
+    log_error("config reload failed", config.error());
+  }
+  log_err("can't reread secrets", co_await off_worker(app.workers, [&app] { return app.secrets.reload(); }));
+  co_await app.pool.invalidate(std::move(id));
+}
+
+/// @param app app state. @param key_id API key. @param args tool arguments. @return sign_in_mcp result.
+Task<std::string> sign_in_mcp(App& app, const std::string& key_id, const Json::object_t& args) {
+  if (const auto error = args_error(args, kSignInFields)) {
+    co_return tool_error("failed to deserialize parameters: " + *error);
+  }
+  const auto server = scoped(app, key_id, text_arg(args, "mcp_id"));
+  if (!server) {
+    co_return structured(R"({"error":"unknown mcp_id"})", true);
+  }
+  const auto callback = text_arg(args, "callback_url");
+  const auto params = R"({"id":)" + dump(server->id) + (callback.empty() ? "" : R"(,"callbackUrl":)" + dump(callback)) + "}";
+  const bool stdio = app.tokens.empty();  // not the engine, which owns the config and the callback port
+  auto asked = stdio ? ask_engine(app, "sign_in_mcp", params) : dispatch(app, "sign_in_mcp", params, nullptr);
+  const auto result = co_await std::move(asked);
+  if (!result) {
+    co_return pool_error(result.error());
+  }
+  if (stdio && result->contains(R"("signed_in")")) {
+    co_await pick_up_sign_in(app, server->id);
+  }
+  co_return structured(*result, false);
+}
+
 /// Awaited directly, so reference parameters outlive it (as below).
 /// @param app app state. @param key_id API key. @param message a tools/call request (params fit).
 /// @return the JSON-RPC response.
@@ -340,6 +381,7 @@ Task<std::string> call_tool(App& app, const std::string& key_id, const Message& 
     case Tool::list_mcps: result = list_mcps(app, key_id); break;
     case Tool::list_mcp_tools: result = co_await list_mcp_tools(app, key_id, object); break;
     case Tool::execute_mcp_tool: result = co_await execute_mcp_tool(app, key_id, object); break;
+    case Tool::sign_in_mcp: result = co_await sign_in_mcp(app, key_id, object); break;
   }
   co_return ok(message.id, result);
 }
