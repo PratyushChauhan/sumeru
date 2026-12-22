@@ -23,6 +23,8 @@
   let mode = $state("exclude");
   /** Ids of MCPs the key can reach (switch on). */
   let allowed = $state([]);
+  /** Agents with the key may change Sumeru. */
+  let manage = $state(false);
   let msg = $state("");
 
   $effect(() => {
@@ -30,6 +32,7 @@
     name = key?.name ?? "";
     mode = key?.mode ?? "exclude";
     allowed = servers.filter((s) => !key || keyAllows(key, s.id)).map((s) => s.id);
+    manage = key?.manage ?? false;
     msg = "";
   });
 
@@ -51,6 +54,7 @@
         name,
         mode,
         mcpIds: scopeIds(mode, allowed, servers),
+        manage,
       });
       open = false;
       await onSaved();
@@ -83,6 +87,15 @@
             ? "All MCPs except the ones switched off — MCPs you add later are reachable."
             : "Only the MCPs switched on — MCPs you add later stay blocked."}
         </p>
+      </div>
+      <div class="flex items-center justify-between gap-4">
+        <div class="grid gap-0.5">
+          <Label for="key-manage">Can manage Sumeru</Label>
+          <p class="text-muted-foreground text-xs m-0">
+            Agents with this key can add, change and remove MCPs and keys. An MCP can run commands on this computer.
+          </p>
+        </div>
+        <Switch id="key-manage" bind:checked={manage} />
       </div>
       <div class="grid gap-2">
         <Label>Reachable MCPs</Label>

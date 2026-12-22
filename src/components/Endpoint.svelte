@@ -133,7 +133,7 @@
             <div class="min-w-0">
               <strong class="block text-sm font-semibold">{k.name}</strong>
               <div class="text-muted-foreground text-xs truncate">
-                {scopeLabel(k, servers)} · installs as {agentServerName(k)}
+                {scopeLabel(k, servers)}{k.manage ? " · manages Sumeru" : ""} · installs as {agentServerName(k)}
               </div>
             </div>
             <div class="flex gap-2 flex-wrap">

@@ -57,6 +57,8 @@ struct ApiKey {
   std::string name;
   KeyMode mode = KeyMode::exclude;
   std::vector<std::string> mcp_ids;
+  /// Its agents may change Sumeru (`manage_sumeru`). Only the user turns this on, in the app or CLI.
+  std::optional<bool> manage{};
 
   /// @param mcp_id an MCP id. @return true when this key may reach it.
   [[nodiscard]] bool allows(std::string_view mcp_id) const;

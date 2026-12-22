@@ -463,7 +463,7 @@
    "stdin": null,
    "exit": 1,
    "stdout": "",
-   "stderr": "sumeru: usage:\n  sumeru servers list\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\n  sumeru servers remove|enable|disable SERVER\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\n  sumeru servers callback [URL|off]\n  sumeru keys list [KEY]\n  sumeru keys add NAME\n  sumeru keys grant|revoke KEY SERVER\n  sumeru keys token KEY\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\nEvery command takes --json.\n"
+   "stderr": "sumeru: usage:\n  sumeru servers list\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\n  sumeru servers remove|enable|disable SERVER\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\n  sumeru servers callback [URL|off]\n  sumeru keys list [KEY]\n  sumeru keys add NAME\n  sumeru keys grant|revoke KEY SERVER\n  sumeru keys token KEY\n  sumeru keys manage KEY on|off\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\nEvery command takes --json.\n"
   },
   {
    "args": [
@@ -473,7 +473,7 @@
    ],
    "stdin": null,
    "exit": 1,
-   "stdout": "{\"error\":\"usage:\\n  sumeru servers list\\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\\n  sumeru servers remove|enable|disable SERVER\\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\\n  sumeru servers callback [URL|off]\\n  sumeru keys list [KEY]\\n  sumeru keys add NAME\\n  sumeru keys grant|revoke KEY SERVER\\n  sumeru keys token KEY\\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\\nEvery command takes --json.\"}\n",
+   "stdout": "{\"error\":\"usage:\\n  sumeru servers list\\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\\n  sumeru servers remove|enable|disable SERVER\\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\\n  sumeru servers callback [URL|off]\\n  sumeru keys list [KEY]\\n  sumeru keys add NAME\\n  sumeru keys grant|revoke KEY SERVER\\n  sumeru keys token KEY\\n  sumeru keys manage KEY on|off\\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\\nEvery command takes --json.\"}\n",
    "stderr": ""
   },
   {
@@ -485,7 +485,7 @@
    "stdin": null,
    "exit": 1,
    "stdout": "",
-   "stderr": "sumeru: unknown option --nope\nusage:\n  sumeru servers list\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\n  sumeru servers remove|enable|disable SERVER\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\n  sumeru servers callback [URL|off]\n  sumeru keys list [KEY]\n  sumeru keys add NAME\n  sumeru keys grant|revoke KEY SERVER\n  sumeru keys token KEY\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\nEvery command takes --json.\n"
+   "stderr": "sumeru: unknown option --nope\nusage:\n  sumeru servers list\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\n  sumeru servers remove|enable|disable SERVER\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\n  sumeru servers callback [URL|off]\n  sumeru keys list [KEY]\n  sumeru keys add NAME\n  sumeru keys grant|revoke KEY SERVER\n  sumeru keys token KEY\n  sumeru keys manage KEY on|off\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\nEvery command takes --json.\n"
   },
   {
    "args": [
@@ -496,7 +496,7 @@
    "stdin": null,
    "exit": 1,
    "stdout": "",
-   "stderr": "sumeru: unknown option --json=1\nusage:\n  sumeru servers list\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\n  sumeru servers remove|enable|disable SERVER\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\n  sumeru servers callback [URL|off]\n  sumeru keys list [KEY]\n  sumeru keys add NAME\n  sumeru keys grant|revoke KEY SERVER\n  sumeru keys token KEY\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\nEvery command takes --json.\n"
+   "stderr": "sumeru: unknown option --json=1\nusage:\n  sumeru servers list\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\n  sumeru servers remove|enable|disable SERVER\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\n  sumeru servers callback [URL|off]\n  sumeru keys list [KEY]\n  sumeru keys add NAME\n  sumeru keys grant|revoke KEY SERVER\n  sumeru keys token KEY\n  sumeru keys manage KEY on|off\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\nEvery command takes --json.\n"
   },
   {
    "args": [
@@ -505,7 +505,7 @@
    ],
    "stdin": null,
    "exit": 0,
-   "stdout": "usage:\n  sumeru servers list\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\n  sumeru servers remove|enable|disable SERVER\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\n  sumeru servers callback [URL|off]\n  sumeru keys list [KEY]\n  sumeru keys add NAME\n  sumeru keys grant|revoke KEY SERVER\n  sumeru keys token KEY\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\nEvery command takes --json.\n",
+   "stdout": "usage:\n  sumeru servers list\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\n  sumeru servers remove|enable|disable SERVER\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\n  sumeru servers callback [URL|off]\n  sumeru keys list [KEY]\n  sumeru keys add NAME\n  sumeru keys grant|revoke KEY SERVER\n  sumeru keys token KEY\n  sumeru keys manage KEY on|off\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\nEvery command takes --json.\n",
    "stderr": ""
   },
   {
@@ -516,7 +516,7 @@
    ],
    "stdin": null,
    "exit": 0,
-   "stdout": "{\"usage\":\"usage:\\n  sumeru servers list\\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\\n  sumeru servers remove|enable|disable SERVER\\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\\n  sumeru servers callback [URL|off]\\n  sumeru keys list [KEY]\\n  sumeru keys add NAME\\n  sumeru keys grant|revoke KEY SERVER\\n  sumeru keys token KEY\\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\\nEvery command takes --json.\"}\n",
+   "stdout": "{\"usage\":\"usage:\\n  sumeru servers list\\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\\n  sumeru servers remove|enable|disable SERVER\\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\\n  sumeru servers callback [URL|off]\\n  sumeru keys list [KEY]\\n  sumeru keys add NAME\\n  sumeru keys grant|revoke KEY SERVER\\n  sumeru keys token KEY\\n  sumeru keys manage KEY on|off\\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\\nEvery command takes --json.\"}\n",
    "stderr": ""
   }
  ],
@@ -984,7 +984,7 @@
    "stdin": null,
    "exit": 1,
    "stdout": "",
-   "stderr": "sumeru: usage:\n  sumeru servers list\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\n  sumeru servers remove|enable|disable SERVER\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\n  sumeru servers callback [URL|off]\n  sumeru keys list [KEY]\n  sumeru keys add NAME\n  sumeru keys grant|revoke KEY SERVER\n  sumeru keys token KEY\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\nEvery command takes --json.\n"
+   "stderr": "sumeru: usage:\n  sumeru servers list\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\n  sumeru servers remove|enable|disable SERVER\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\n  sumeru servers callback [URL|off]\n  sumeru keys list [KEY]\n  sumeru keys add NAME\n  sumeru keys grant|revoke KEY SERVER\n  sumeru keys token KEY\n  sumeru keys manage KEY on|off\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\nEvery command takes --json.\n"
   },
   {
    "args": [
@@ -994,7 +994,7 @@
    ],
    "stdin": null,
    "exit": 1,
-   "stdout": "{\"error\":\"usage:\\n  sumeru servers list\\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\\n  sumeru servers remove|enable|disable SERVER\\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\\n  sumeru servers callback [URL|off]\\n  sumeru keys list [KEY]\\n  sumeru keys add NAME\\n  sumeru keys grant|revoke KEY SERVER\\n  sumeru keys token KEY\\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\\nEvery command takes --json.\"}\n",
+   "stdout": "{\"error\":\"usage:\\n  sumeru servers list\\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\\n  sumeru servers remove|enable|disable SERVER\\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\\n  sumeru servers callback [URL|off]\\n  sumeru keys list [KEY]\\n  sumeru keys add NAME\\n  sumeru keys grant|revoke KEY SERVER\\n  sumeru keys token KEY\\n  sumeru keys manage KEY on|off\\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\\nEvery command takes --json.\"}\n",
    "stderr": ""
   },
   {
@@ -1006,7 +1006,7 @@
    "stdin": null,
    "exit": 1,
    "stdout": "",
-   "stderr": "sumeru: unknown option --nope\nusage:\n  sumeru servers list\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\n  sumeru servers remove|enable|disable SERVER\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\n  sumeru servers callback [URL|off]\n  sumeru keys list [KEY]\n  sumeru keys add NAME\n  sumeru keys grant|revoke KEY SERVER\n  sumeru keys token KEY\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\nEvery command takes --json.\n"
+   "stderr": "sumeru: unknown option --nope\nusage:\n  sumeru servers list\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\n  sumeru servers remove|enable|disable SERVER\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\n  sumeru servers callback [URL|off]\n  sumeru keys list [KEY]\n  sumeru keys add NAME\n  sumeru keys grant|revoke KEY SERVER\n  sumeru keys token KEY\n  sumeru keys manage KEY on|off\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\nEvery command takes --json.\n"
   },
   {
    "args": [
@@ -1017,7 +1017,7 @@
    "stdin": null,
    "exit": 1,
    "stdout": "",
-   "stderr": "sumeru: unknown option --json=1\nusage:\n  sumeru servers list\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\n  sumeru servers remove|enable|disable SERVER\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\n  sumeru servers callback [URL|off]\n  sumeru keys list [KEY]\n  sumeru keys add NAME\n  sumeru keys grant|revoke KEY SERVER\n  sumeru keys token KEY\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\nEvery command takes --json.\n"
+   "stderr": "sumeru: unknown option --json=1\nusage:\n  sumeru servers list\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\n  sumeru servers remove|enable|disable SERVER\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\n  sumeru servers callback [URL|off]\n  sumeru keys list [KEY]\n  sumeru keys add NAME\n  sumeru keys grant|revoke KEY SERVER\n  sumeru keys token KEY\n  sumeru keys manage KEY on|off\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\nEvery command takes --json.\n"
   },
   {
    "args": [
@@ -1026,7 +1026,7 @@
    ],
    "stdin": null,
    "exit": 0,
-   "stdout": "usage:\n  sumeru servers list\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\n  sumeru servers remove|enable|disable SERVER\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\n  sumeru servers callback [URL|off]\n  sumeru keys list [KEY]\n  sumeru keys add NAME\n  sumeru keys grant|revoke KEY SERVER\n  sumeru keys token KEY\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\nEvery command takes --json.\n",
+   "stdout": "usage:\n  sumeru servers list\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\n  sumeru servers remove|enable|disable SERVER\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\n  sumeru servers callback [URL|off]\n  sumeru keys list [KEY]\n  sumeru keys add NAME\n  sumeru keys grant|revoke KEY SERVER\n  sumeru keys token KEY\n  sumeru keys manage KEY on|off\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\nEvery command takes --json.\n",
    "stderr": ""
   },
   {
@@ -1037,7 +1037,7 @@
    ],
    "stdin": null,
    "exit": 0,
-   "stdout": "{\"usage\":\"usage:\\n  sumeru servers list\\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\\n  sumeru servers remove|enable|disable SERVER\\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\\n  sumeru servers callback [URL|off]\\n  sumeru keys list [KEY]\\n  sumeru keys add NAME\\n  sumeru keys grant|revoke KEY SERVER\\n  sumeru keys token KEY\\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\\nEvery command takes --json.\"}\n",
+   "stdout": "{\"usage\":\"usage:\\n  sumeru servers list\\n  sumeru servers add --name NAME --url URL [--header K=V]... [--bearer-stdin] [--disabled]\\n  sumeru servers add --name NAME --command PATH [--arg A]... [--env K=V]... [--disabled]\\n  sumeru servers remove|enable|disable SERVER\\n  sumeru servers login SERVER [--client-id ID] [--client-secret-stdin] [--no-browser]\\n  sumeru servers callback [URL|off]\\n  sumeru keys list [KEY]\\n  sumeru keys add NAME\\n  sumeru keys grant|revoke KEY SERVER\\n  sumeru keys token KEY\\n  sumeru keys manage KEY on|off\\nSERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.\\nEvery command takes --json.\"}\n",
    "stderr": ""
   }
  ]

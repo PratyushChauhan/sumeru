@@ -16,12 +16,12 @@ const call = (method, params = null) =>
 export const getStatus = () => call("get_status");
 
 /**
- * Inputs: none. Outputs: API keys `[{ id, name, mode, mcp_ids, token }]`.
+ * Inputs: none. Outputs: API keys `[{ id, name, mode, mcp_ids, token, manage? }]`.
  */
 export const listKeys = () => call("list_keys");
 
 /**
- * Inputs: `{ id?, name, mode, mcpIds }`. Outputs: saved key id.
+ * Inputs: `{ id?, name, mode, mcpIds, manage? }`. Outputs: saved key id.
  */
 export const upsertKey = (args) => call("upsert_key", args);
 

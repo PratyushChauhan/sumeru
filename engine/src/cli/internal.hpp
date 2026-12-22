@@ -30,6 +30,7 @@ inline constexpr std::string_view kUsage = R"(usage:
   sumeru keys add NAME
   sumeru keys grant|revoke KEY SERVER
   sumeru keys token KEY
+  sumeru keys manage KEY on|off
 SERVER and KEY are a name (any case) or id. A --header/--env value of - is read from stdin.
 Every command takes --json.)";
 
@@ -59,7 +60,7 @@ struct Args {
 
 enum class Command {
   servers_list, servers_add, servers_remove, servers_enable, servers_disable, servers_login, servers_callback,
-  keys_list, keys_add, keys_grant, keys_revoke, keys_token,
+  keys_list, keys_add, keys_grant, keys_revoke, keys_token, keys_manage,
 };
 
 /// @param pos positional words. @return the command they name, if their shape matches one.
@@ -152,7 +153,8 @@ Result<std::string> run_verb(Args& a, Call& call, Command verb, const Value& ser
     case Command::keys_add:
     case Command::keys_grant:
     case Command::keys_revoke:
-    case Command::keys_token: return fail(std::string{kUsage});
+    case Command::keys_token:
+    case Command::keys_manage: return fail(std::string{kUsage});
   }
   return fail(std::string{kUsage});
 }
@@ -247,6 +249,27 @@ Result<Output> key_token(Call& call, std::string_view query) {
     return fail("key token not loaded yet (is Sumeru waiting on a keychain prompt?)");
   }
   return Output{Value{{"id", field(*key, "id")}, {"name", field(*key, "name")}, {"token", token}}, token};
+}
+
+/// @param query key name or id. @param on whether agents with the key may change Sumeru. @return the key's id and name.
+template <class Call>
+Result<Output> key_manage(Call& call, std::string_view query, std::string_view on) {
+  if (on != "on" && on != "off") {
+    return fail(std::string{kUsage});
+  }
+  const auto keys = call("list_keys", Value(nullptr));
+  const auto key = keys ? find(*keys, query, "key") : keys;
+  if (!key) {
+    return fail(key.error());
+  }
+  const auto done = call("upsert_key", Value{{"id", field(*key, "id")}, {"manage", on == "on"}, {"mcpIds", field(*key, "mcp_ids")},
+                                             {"mode", field(*key, "mode")}, {"name", field(*key, "name")}});
+  if (!done) {
+    return fail(done.error());
+  }
+  const auto name = string_of(field(*key, "name"));
+  return Output{Value{{"id", field(*key, "id")}, {"manage", on == "on"}, {"name", name}},
+                "agents with " + name + (on == "on" ? " can" : " can't") + " manage Sumeru"};
 }
 
 /// @param values names to values. @return them as a JSON object.
@@ -358,6 +381,7 @@ Result<Output> exec(Args& a, Call& call) {
     case Command::keys_grant: return key_access(call, true, p[2], p[3]);
     case Command::keys_revoke: return key_access(call, false, p[2], p[3]);
     case Command::keys_token: return key_token(call, p[2]);
+    case Command::keys_manage: return key_manage(call, p[2], p[3]);
   }
   return fail(std::string{kUsage});
 }

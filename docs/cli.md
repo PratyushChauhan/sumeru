@@ -33,6 +33,7 @@ sumeru servers callback https://mac.example.ts.net:7342  # finish sign-ins on ot
 sumeru keys list                      # every key and the MCPs it reaches (never tokens)
 sumeru keys add "work repo"           # new key that reaches nothing until granted
 sumeru keys grant "work repo" Granola # or: revoke
+sumeru keys manage "work repo" on     # let its agents change Sumeru (manage_sumeru); or: off
 sumeru keys token "work repo"         # bearer token on stdout, nothing else
 ```
 

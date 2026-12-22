@@ -122,7 +122,7 @@ Token can also come from `SUMERU_TOKEN` or `--token`. Exit code `0` on pass.
 
 ## Gateway tools
 
-Sumeru exposes exactly four MCP tools:
+Sumeru exposes four MCP tools, plus `manage_sumeru` for keys you allow:
 
 | Tool | Inputs | Outputs |
 | --- | --- | --- |
@@ -130,8 +130,9 @@ Sumeru exposes exactly four MCP tools:
 | `list_mcp_tools` | `mcp_id` | upstream tool names, descriptions, schemas |
 | `execute_mcp_tool` | `mcp_id`, `tool_name`, `arguments?` | upstream `CallToolResult` |
 | `sign_in_mcp` | `mcp_id`, `callback_url?` | a sign-in link, then `signed_in` once the user is done ([OAuth](docs/oauth.md#sign-in-from-your-agent)) |
+| `manage_sumeru` | `action`, `params?` | adds, changes and removes MCPs and keys; only listed for keys you allow ([Let agents manage Sumeru](docs/cookbook/scoped-keys.md#let-agents-manage-sumeru)) |
 
-All four are scoped by the request's API key: MCPs outside it are not listed and return `unknown mcp_id`. Stdio sessions pick a key with `sumeru mcp-stdio --key <name>` (default: the Default key).
+The first four are scoped by the request's API key: MCPs outside it are not listed and return `unknown mcp_id`. Stdio sessions pick a key with `sumeru mcp-stdio --key <name>` (default: the Default key).
 
 ## Upstream MCP formats
 

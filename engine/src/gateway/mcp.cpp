@@ -54,12 +54,21 @@ constexpr std::string_view kTools =
     R"([{"name":"execute_mcp_tool","description":"Execute a tool on a configured MCP server","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"arguments":{"additionalProperties":true,"default":null,"type":["object","null"]},"mcp_id":{"type":"string"},"tool_name":{"type":"string"}},"required":["mcp_id","tool_name"],"type":"object"}},{"name":"list_mcp_tools","description":"List tools exposed by a configured MCP server","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"mcp_id":{"description":"Stable MCP identifier.","type":"string"}},"required":["mcp_id"],"type":"object"}},{"name":"list_mcps","description":"List configured MCP servers available through Sumeru","inputSchema":{"properties":{},"type":"object"}},)"
     R"({"name":"sign_in_mcp","description":"Sign in to a configured MCP server when its tools fail with an authentication error. Returns a link: show it to the user, then call this again to wait until they finish.","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"callback_url":{"default":null,"description":"Only if the user's browser ended on a page that won't load: that page's full address.","type":["string","null"]},"mcp_id":{"type":"string"}},"required":["mcp_id"],"type":"object"}}])";
 
-enum class Tool { list_mcps, list_mcp_tools, execute_mcp_tool, sign_in_mcp };
-constexpr std::array<std::pair<std::string_view, Tool>, 4> kToolNames{{
+/// Listed only for keys that may use it.
+constexpr std::string_view kManageTool =
+    R"({"name":"manage_sumeru","description":"Change Sumeru itself (its MCP servers and API keys) when the user asks. `params` by action: get_status, list_servers, list_keys: none. upsert_server: {id? (replaces that server; omit to add), name, enabled, transport: {kind:\"http\", url, header_keys:[names], has_bearer} or {kind:\"stdio\", command, args:[], env_keys:[names]}, secrets: {headers:{name:value}, env:{name:value}, bearer?}} (secrets you omit stay as saved). set_server_enabled: {id, enabled}. remove_server, test_server, remove_key: {id}. upsert_key: {id?, name, mode, mcpIds:[]} (mode \"include\": reaches only mcpIds; \"exclude\": all but mcpIds). set_key_access: {keyId, mcpId, allow}. If a URL server needs a sign-in, call sign_in_mcp next. Key tokens are never shown: the user copies them in the app.","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"action":{"enum":["get_status","list_servers","upsert_server","set_server_enabled","remove_server","test_server","list_keys","upsert_key","remove_key","set_key_access"],"type":"string"},"params":{"additionalProperties":true,"default":null,"type":["object","null"]}},"required":["action"],"type":"object"}},)";
+/// The API commands it reaches. Never add one that returns a token or lets a key manage Sumeru.
+constexpr std::array<std::string_view, 10> kManageActions{
+    "get_status", "list_servers", "upsert_server", "set_server_enabled", "remove_server",
+    "test_server", "list_keys", "upsert_key", "remove_key", "set_key_access"};
+
+enum class Tool { list_mcps, list_mcp_tools, execute_mcp_tool, sign_in_mcp, manage_sumeru };
+constexpr std::array<std::pair<std::string_view, Tool>, 5> kToolNames{{
     {"list_mcps", Tool::list_mcps},
     {"list_mcp_tools", Tool::list_mcp_tools},
     {"execute_mcp_tool", Tool::execute_mcp_tool},
     {"sign_in_mcp", Tool::sign_in_mcp},
+    {"manage_sumeru", Tool::manage_sumeru},
 }};
 
 /// A tool argument as serde reads it: a string, or an optional object (`map`).
@@ -71,6 +80,7 @@ struct Field {
 constexpr std::array<Field, 1> kListFields{{{"mcp_id"}}};
 constexpr std::array<Field, 3> kExecuteFields{{{"mcp_id"}, {"tool_name"}, {"arguments", true}}};
 constexpr std::array<Field, 2> kSignInFields{{{"mcp_id"}, {"callback_url", false, true}}};
+constexpr std::array<Field, 2> kManageFields{{{"action"}, {"params", true}}};
 
 /// @param value any glaze-writable value. @return compact JSON ("null" after a logged write error).
 template <class T>
@@ -327,15 +337,75 @@ Task<std::string> execute_mcp_tool(App& app, const std::string& key_id, const Js
   co_return call_result(cursor_safe_tool_result(std::move(*result)));
 }
 
-/// @param app app state (mcp-stdio's). @param id MCP id. @return after rereading what the engine saved for it.
-Task<void> pick_up_sign_in(App& app, std::string id) {
+/// @param app app state (mcp-stdio's). @return nothing; its config is the one the engine last saved.
+void reread_config(App& app) {
   if (auto config = load_config(app.dir)) {
     app.config = std::move(*config);
   } else {
     log_error("config reload failed", config.error());
   }
+}
+
+/// @param app app state (mcp-stdio's). @param id MCP id. @return after rereading what the engine saved for it.
+Task<void> pick_up_sign_in(App& app, std::string id) {
+  reread_config(app);
   log_err("can't reread secrets", co_await off_worker(app.vault_writer, [&app] { return app.secrets.reload(); }));
   co_await app.pool.invalidate(std::move(id));
+}
+
+/// @param app app state. @param method API command. @param params its params. @return its result, from the
+/// engine: mcp-stdio (it has no tokens) isn't it, and only the engine owns the config and the callback port.
+Task<Result<std::string>> command(App& app, std::string_view method, const std::string& params) {
+  return app.tokens.empty() ? ask_engine(app, method, params) : dispatch(app, method, params, nullptr);
+}
+
+/// @param app app state. @param key_id API key. @return true when the user let it manage Sumeru.
+bool manages(const App& app, std::string_view key_id) {
+  const auto key = std::ranges::find(app.config.keys, key_id, &ApiKey::id);
+  return key != app.config.keys.end() && key->manage.value_or(false);
+}
+
+/// @param keys list_keys' result. @return it without the tokens.
+std::string without_tokens(const std::string& keys) {
+  auto value = parse_json<glz::generic_sorted_u64>(keys).value_or(glz::generic_sorted_u64{});
+  if (auto* entries = value.get_if<glz::generic_sorted_u64::array_t>()) {
+    for (auto& entry : *entries) {
+      if (auto* key = entry.get_if<glz::generic_sorted_u64::object_t>()) {
+        key->erase("token");
+      }
+    }
+  }
+  return dump(value);
+}
+
+/// @param app app state. @param key_id API key. @param args tool arguments. @return manage_sumeru result.
+Task<std::string> manage_sumeru(App& app, const std::string& key_id, const Json::object_t& args) {
+  if (const auto error = args_error(args, kManageFields)) {
+    co_return tool_error("failed to deserialize parameters: " + *error);
+  }
+  const bool stdio = app.tokens.empty();
+  if (stdio) {
+    reread_config(app);  // the user may have changed the key since this session began
+  }
+  if (!manages(app, key_id)) {
+    co_return structured(R"({"error":"this API key can't manage Sumeru; only the user can allow it, in the key's settings"})", true);
+  }
+  const auto action = text_arg(args, "action");
+  if (!std::ranges::contains(kManageActions, std::string_view{action})) {
+    co_return structured(R"({"error":"unknown action"})", true);
+  }
+  const auto params = args.find("params");
+  if (params != args.end() && field(params->second, "manage") != nullptr) {
+    co_return structured(R"({"error":"only the user can change which keys manage Sumeru"})", true);
+  }
+  const auto result = co_await command(app, action, params == args.end() ? "null" : dump(params->second));
+  if (!result) {
+    co_return pool_error(result.error());
+  }
+  if (stdio) {
+    reread_config(app);
+  }
+  co_return structured(R"({"result":)" + (action == "list_keys" ? without_tokens(*result) : *result) + "}", false);
 }
 
 /// @param app app state. @param key_id API key. @param args tool arguments. @return sign_in_mcp result.
@@ -349,9 +419,8 @@ Task<std::string> sign_in_mcp(App& app, const std::string& key_id, const Json::o
   }
   const auto callback = text_arg(args, "callback_url");
   const auto params = R"({"id":)" + dump(server->id) + (callback.empty() ? "" : R"(,"callbackUrl":)" + dump(callback)) + "}";
-  const bool stdio = app.tokens.empty();  // not the engine, which owns the config and the callback port
-  auto asked = stdio ? ask_engine(app, "sign_in_mcp", params) : dispatch(app, "sign_in_mcp", params, nullptr);
-  const auto result = co_await std::move(asked);
+  const bool stdio = app.tokens.empty();
+  const auto result = co_await command(app, "sign_in_mcp", params);
   if (!result) {
     co_return pool_error(result.error());
   }
@@ -382,8 +451,15 @@ Task<std::string> call_tool(App& app, const std::string& key_id, const Message& 
     case Tool::list_mcp_tools: result = co_await list_mcp_tools(app, key_id, object); break;
     case Tool::execute_mcp_tool: result = co_await execute_mcp_tool(app, key_id, object); break;
     case Tool::sign_in_mcp: result = co_await sign_in_mcp(app, key_id, object); break;
+    case Tool::manage_sumeru: result = co_await manage_sumeru(app, key_id, object); break;
   }
   co_return ok(message.id, result);
+}
+
+/// @param managing include manage_sumeru. @return the tools as a JSON array, sorted by name.
+std::string tools_for(bool managing) {
+  std::string tools{kTools};
+  return managing ? tools.insert(tools.find(R"({"name":"sign_in_mcp")"), kManageTool) : tools;
 }
 
 /// @param error a glaze read error. @param text the input.
@@ -478,7 +554,7 @@ Task<std::string> handle_request(App& app, std::string key_id, Message message) 
                                    dump(std::string{kVersion}) + "}}");
     }
     case Method::ping: co_return ok(message.id, "{}");
-    case Method::tools_list: co_return ok(message.id, R"({"tools":)" + std::string{kTools} + "}");
+    case Method::tools_list: co_return ok(message.id, R"({"tools":)" + tools_for(manages(app, key_id)) + "}");
     case Method::resources_list: co_return ok(message.id, R"({"resources":[]})");
     case Method::resources_templates_list: co_return ok(message.id, R"({"resourceTemplates":[]})");
     case Method::prompts_list: co_return ok(message.id, R"({"prompts":[]})");

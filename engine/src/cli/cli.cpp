@@ -250,13 +250,14 @@ std::optional<Command> parse_command(const std::vector<std::string>& pos) {
     std::size_t min = 0, max = 0;  ///< words, group and verb included
   };
   using enum Command;
-  static constexpr std::array<Form, 12> kForms{{
+  static constexpr std::array<Form, 13> kForms{{
       {"servers", "list", servers_list, 2, 2}, {"servers", "add", servers_add, 2, 2},
       {"servers", "remove", servers_remove, 3, 3}, {"servers", "enable", servers_enable, 3, 3},
       {"servers", "disable", servers_disable, 3, 3}, {"servers", "login", servers_login, 3, 3},
       {"servers", "callback", servers_callback, 2, 3},
       {"keys", "list", keys_list, 2, 3}, {"keys", "add", keys_add, 3, 3}, {"keys", "grant", keys_grant, 4, 4},
       {"keys", "revoke", keys_revoke, 4, 4}, {"keys", "token", keys_token, 3, 3},
+      {"keys", "manage", keys_manage, 4, 4},
   }};
   const auto it = std::ranges::find_if(kForms, [&pos](const Form& f) {
     return pos.size() >= f.min && pos.size() <= f.max && pos[0] == f.group && pos[1] == f.verb;
@@ -285,7 +286,11 @@ Value key_view(const ApiKey& key, const Value& servers) {
       reach.push_back(Value{{"id", field(s, "id")}, {"name", field(s, "name")}});
     }
   }
-  return Value{{"id", key.id}, {"mode", key.mode == KeyMode::include ? "include" : "exclude"}, {"name", key.name}, {"servers", std::move(reach)}};
+  Value view{{"id", key.id}, {"mode", key.mode == KeyMode::include ? "include" : "exclude"}, {"name", key.name}, {"servers", std::move(reach)}};
+  if (key.manage.value_or(false)) {
+    view["manage"] = true;
+  }
+  return view;
 }
 
 Result<std::map<std::string, std::string>> pairs(Args& a, std::string_view option) {

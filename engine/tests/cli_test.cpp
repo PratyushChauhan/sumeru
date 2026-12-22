@@ -147,6 +147,11 @@ void agent_flow(const std::filesystem::path& dir) {
   CHECK(string_of(field(list(field(list(listed)[0], "servers"))[0], "name")) == "Granola");
   CHECK_MESSAGE(!list(listed)[0].contains("token"), "keys list never shows tokens");
   CHECK(string_of(field(sumeru(dir, "keys token doppl").value_or(Value(nullptr)), "token")).size() == 64);
+  CHECK(sumeru(dir, "keys manage doppl on").has_value());
+  CHECK(write_value(field(list(sumeru(dir, "keys list doppl").value_or(Value(nullptr)))[0], "manage")) == "true");
+  CHECK(sumeru(dir, "keys manage doppl off").has_value());
+  CHECK_FALSE(list(sumeru(dir, "keys list doppl").value_or(Value(nullptr)))[0].contains("manage"));
+  CHECK_FALSE(sumeru(dir, "keys manage doppl yes").has_value());
   CHECK(sumeru(dir, "servers disable Granola").has_value());
   CHECK(write_value(field(list(sumeru(dir, "servers list").value_or(Value(nullptr)))[0], "enabled")) == "false");
   CHECK(sumeru(dir, "servers enable Granola").has_value());

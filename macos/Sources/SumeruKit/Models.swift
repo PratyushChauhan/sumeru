@@ -92,7 +92,9 @@ public struct ApiKey: Codable, Equatable, Identifiable, Sendable {
     public var mode: KeyMode
     public var mcpIds: [String]
     public var token: String
-    enum CodingKeys: String, CodingKey { case id, name, mode, token, mcpIds = "mcp_ids" }
+    /// Agents with this key may change Sumeru (absent when off).
+    public var manage: Bool?
+    enum CodingKeys: String, CodingKey { case id, name, mode, token, manage, mcpIds = "mcp_ids" }
     public init(id: String, name: String, mode: KeyMode, mcpIds: [String], token: String) {
         self.id = id; self.name = name; self.mode = mode; self.mcpIds = mcpIds; self.token = token
     }
