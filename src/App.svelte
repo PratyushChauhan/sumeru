@@ -71,6 +71,8 @@
   onMount(() => {
     // Pick up edits made elsewhere (e.g. `sumeru servers …`) when the window comes back.
     window.addEventListener("focus", () => refresh().catch(console.error));
+    // Shows and clears `status.notice` (e.g. a keychain prompt) without a click.
+    setInterval(() => api.getStatus().then((s) => (status = s)).catch(console.error), 5000);
     (async () => {
       // Up to 2 min: startup waits on the keychain (a prompt on first launch or after updates).
       for (let i = 0; i < 480; i++) {
@@ -112,6 +114,12 @@
     </Button>
   </div>
 </header>
+
+{#if status.notice}
+  <p role="status" class="rounded-md border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm m-0">
+    {status.notice}
+  </p>
+{/if}
 
 <Tabs.Root bind:value={tab}>
   <Tabs.List>

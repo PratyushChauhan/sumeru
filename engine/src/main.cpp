@@ -80,6 +80,7 @@ int run_mcp_stdio(std::span<const std::string> args, SecretBackend backend) {
   });
   ctx.run();
   log_err("mcp-stdio", served);
+  (*app)->finish_writes();
   quick_exit(served ? 0 : 1);
 }
 
@@ -94,6 +95,7 @@ int run_mcp_stdio(std::span<const std::string> args, SecretBackend backend) {
   }
   asio::co_spawn(ctx, serve_engine(**app), [&ctx](const std::exception_ptr&) { ctx.stop(); });
   ctx.run();
+  (*app)->finish_writes();
   quick_exit(0);
 }
 

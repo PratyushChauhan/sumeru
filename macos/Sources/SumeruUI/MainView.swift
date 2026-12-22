@@ -41,6 +41,12 @@ public struct MainView: View {
                 case .general: GeneralView(model: model)
                 }
             }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if let notice = model.status.notice {
+                    Label(notice, systemImage: "exclamationmark.triangle.fill").symbolRenderingMode(.multicolor)
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(10).background(.yellow.opacity(0.2))
+                }
+            }
             .navigationTitle(section.rawValue)
             .toolbar {
                 // Status light in its own glass capsule; the spacer stops macOS 26 grouping it with Start/Stop.
@@ -85,7 +91,7 @@ public struct MenuBarContent: View {
     public init(model: AppModel) { self.model = model }
 
     public var body: some View {
-        Text(model.status.running ? "Sumeru is running" : "Sumeru is stopped")
+        Text(model.status.notice ?? (model.status.running ? "Sumeru is running" : "Sumeru is stopped"))
         Button("Copy Endpoint URL") { model.copy(model.status.endpoint) }
         Button(model.status.running ? "Stop Funnel" : "Start Funnel") { Task { await model.toggleFunnel() } }
         Divider()

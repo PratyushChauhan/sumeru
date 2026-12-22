@@ -48,6 +48,7 @@ All four are scoped by the request's API key: MCPs outside it are not listed and
 - Config: app config dir `/sumeru/servers.json`
 - Secrets: one OS keychain item, `sumeru` / `vault`, a JSON map (Default key token: `endpoint-token`; other keys: `key:<id>`)
 - A failed keychain read (denied prompt, lock timeout) fails the action; it is never treated as a missing secret, so saving an MCP can't delete its stored token
+- An unanswered keychain prompt doesn't stop MCPs whose secrets are already loaded; a renewed sign-in is used at once and saved when you answer. Meanwhile the app, `get_status` (`notice`) and connection timeouts say Sumeru is waiting for the keychain
 - Funnel binds only to `127.0.0.1`
 - Stdio commands are argv-based (no shell strings)
 - Upstream tool metadata/output is untrusted data

@@ -112,7 +112,7 @@ Task<Result<Value>> remove_key(App& app, const std::string& params) {
   if (!removed) {
     co_return fail(removed.error());
   }
-  if (auto deleted = co_await off_worker(app.workers, [&app, &a] { return app.secrets.delete_key_token(a->id); }); !deleted) {
+  if (auto deleted = co_await off_worker(app.vault_writer, [&app, &a] { return app.secrets.delete_key_token(a->id); }); !deleted) {
     co_return fail(deleted.error());
   }
   const auto reloaded = co_await app.reload_tokens();
@@ -124,7 +124,7 @@ Task<Result<Value>> rotate_key(App& app, const std::string& params) {
   if (!a) {
     co_return fail(a.error());
   }
-  auto token = co_await off_worker(app.workers, [&app, &a] { return app.secrets.rotate_key_token(a->id); });
+  auto token = co_await off_worker(app.vault_writer, [&app, &a] { return app.secrets.rotate_key_token(a->id); });
   if (!token) {
     co_return fail(token.error());
   }

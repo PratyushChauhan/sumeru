@@ -21,6 +21,12 @@ auto vault(Services& services, F call) {
   return off_worker(services.workers, [&secrets = services.secrets, call = std::move(call)] { return call(secrets); });
 }
 
+/// As `vault`, for calls that write.
+template <class F>
+auto write_vault(Services& services, F call) {
+  return off_worker(services.vault_writer, [&secrets = services.secrets, call = std::move(call)] { return call(secrets); });
+}
+
 /// @param value caller input. @return it, unless absent or only whitespace.
 std::optional<std::string> non_blank(std::optional<std::string> value) {
   const bool blank = !value || std::ranges::all_of(*value, [](unsigned char c) { return std::isspace(c) != 0; });
@@ -107,27 +113,33 @@ Task<Result<Client>> checked_client(Services& services, const AuthorizeRequest& 
 /// @return ok after saving the client for the MCP (and, best effort, for its host).
 Task<Status> persist_client(Services& services, const std::string& url, const std::string& mcp_id, const Client& client) {
   const auto secret = client.secret ? std::optional<std::string_view>{*client.secret} : std::nullopt;
-  const auto saved = co_await vault(services, [&](Secrets& s) { return s.store_oauth_client(mcp_id, client.id, secret); });
+  const auto saved = co_await write_vault(services, [&](Secrets& s) { return s.store_oauth_client(mcp_id, client.id, secret); });
   if (!saved) {
     co_return fail(saved.error());
   }
   if (const auto host = oauth::url_host(url)) {
     // Host reuse is a convenience; the per-MCP client above is what sign-in depends on.
-    const auto shared = co_await vault(services, [&](Secrets& s) { return s.store_oauth_host_client(*host, client.id, secret); });
+    const auto shared = co_await write_vault(services, [&](Secrets& s) { return s.store_oauth_host_client(*host, client.id, secret); });
     log_err("can't save the OAuth client for the host", shared);
   }
   co_return Status{};
 }
 
-/// @param services app services. @param mcp_id MCP id. @param tokens issued tokens.
-/// @return ok after storing the access token as the bearer and any (rotated) refresh token.
-Task<Status> save_tokens(Services& services, const std::string& mcp_id, const oauth::IssuedTokens& tokens) {
-  const SecretMap bearer{.env = {}, .headers = {}, .bearer = tokens.access_token};
-  const auto stored = co_await vault(services, [&](Secrets& s) { return s.store(mcp_id, bearer); });
-  if (!stored || !tokens.refresh_token) {
-    co_return stored;
-  }
-  co_return co_await vault(services, [&](Secrets& s) { return s.store_oauth_refresh(mcp_id, *tokens.refresh_token); });
+/// @param services app services. @return after saving held tokens; a failure is logged (they stay
+/// usable, and the next vault write tries again).
+Task<void> save_held(Services services) {
+  log_err("can't save a renewed sign-in", co_await write_vault(services, [](Secrets& s) { return s.save_held(); }));
+}
+
+/// Another Sumeru process (mcp-stdio) may have renewed the sign-in first, retiring our refresh token.
+/// @param services app services. @param mcp_id MCP id. @param used the refresh token that was rejected.
+/// @return true when the stored one is newer (its bearer is too).
+Task<bool> renewed_elsewhere(Services& services, const std::string& mcp_id, const std::string& used) {
+  const auto now = co_await vault(services, [&](Secrets& s) {
+    const auto reread = s.reload_soon(services.vault_writer);
+    return reread ? s.oauth_refresh(mcp_id) : fail(reread.error());
+  });
+  co_return now && *now && **now != used;
 }
 
 /// The PKCE secrets and URL of one browser round trip.
@@ -189,7 +201,8 @@ Task<Status> sign_in_with(Services& services, const AuthorizeRequest& request, c
   if (auto saved = co_await persist_client(services, request.url, request.mcp_id, *client); !saved) {
     co_return saved;
   }
-  co_return co_await save_tokens(services, request.mcp_id, *tokens);
+  services.secrets.hold_tokens(request.mcp_id, tokens->access_token, tokens->refresh_token);
+  co_return co_await write_vault(services, [](Secrets& s) { return s.save_held(); });
 }
 
 }  // namespace
@@ -286,10 +299,12 @@ Task<Result<bool>> refresh(Services& services, std::string url, std::string mcp_
   }
   const auto tokens = co_await oauth::token_request(services, (*found)->meta.token_endpoint, std::move(form));
   if (!tokens) {
-    co_return fail(tokens.error());
+    co_return co_await renewed_elsewhere(services, mcp_id, **token) ? Result<bool>{true} : fail(tokens.error());
   }
-  const auto saved = co_await save_tokens(services, mcp_id, *tokens);
-  co_return saved ? Result<bool>{true} : fail(saved.error());
+  // Use them now and save alongside: a keychain prompt must not hold up the connection.
+  services.secrets.hold_tokens(mcp_id, tokens->access_token, tokens->refresh_token);
+  asio::co_spawn(services.exec, save_held(services), asio::detached);
+  co_return true;
 }
 
 }  // namespace sumeru

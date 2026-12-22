@@ -1,6 +1,7 @@
 // Port of the tests in src-tauri/src/api.rs, a replay of the Rust engine's replies
 // (tests/golden/api/engine.json, see its README), the stdio loop and the engine.sock server.
 #include "api_fixture.hpp"
+#include "secrets_peer.hpp"
 
 #include <sys/socket.h>
 #include <sys/stat.h>
@@ -35,6 +36,13 @@ TEST_CASE("dispatch lists and rejects unknown") {
   CHECK(e.run(dispatch(*e.app, "nope", "null", nullptr)).error_or("") == R"(unknown method "nope")");
   CHECK(e.run(dispatch(*e.app, "remove_server", "{}", nullptr)).error_or("").starts_with("invalid params"));
   CHECK(e.run(dispatch(*e.app, "remove_key", R"({"id":"default"})", nullptr)).error_or("").contains("cannot be deleted"));
+}
+
+TEST_CASE("status says when the keychain is waiting for the user") {
+  Engine e;
+  CHECK_FALSE(e.run(dispatch(*e.app, "get_status", "", nullptr)).value_or("").contains("notice"));
+  SecretsTestPeer::since(e.app->secrets) = 1;  // a keychain call began long ago
+  CHECK(e.run(dispatch(*e.app, "get_status", "", nullptr)).value_or("").contains(kKeychainPrompt));
 }
 
 TEST_CASE("engine lines echo ids") {

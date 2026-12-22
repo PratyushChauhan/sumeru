@@ -334,7 +334,7 @@ Task<void> pick_up_sign_in(App& app, std::string id) {
   } else {
     log_error("config reload failed", config.error());
   }
-  log_err("can't reread secrets", co_await off_worker(app.workers, [&app] { return app.secrets.reload(); }));
+  log_err("can't reread secrets", co_await off_worker(app.vault_writer, [&app] { return app.secrets.reload(); }));
   co_await app.pool.invalidate(std::move(id));
 }
 

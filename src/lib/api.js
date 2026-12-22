@@ -10,7 +10,7 @@ const call = (method, params = null) =>
     : Promise.reject(new Error("not running in the Sumeru desktop app"));
 
 /**
- * Inputs: none. Outputs: funnel status `{ running, endpoint }`.
+ * Inputs: none. Outputs: funnel status `{ running, endpoint, notice? }` (notice: what the user must do).
  */
 export const getStatus = () => call("get_status");
 

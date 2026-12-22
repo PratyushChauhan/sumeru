@@ -15,8 +15,8 @@ struct Loaded {
 
 /// Blocking (keychain, vault lock): run it through off_worker. Secretless servers never touch the
 /// keychain; others re-read the vault first, since another process may have saved new secrets.
-/// @param secrets the vault. @param id MCP id. @param transport its transport. @return its secrets.
-Result<Loaded> load_secrets(Secrets& secrets, const std::string& id, const McpTransport& transport) {
+/// @param services app services. @param id MCP id. @param transport its transport. @return its secrets.
+Result<Loaded> load_secrets(const Services& services, const std::string& id, const McpTransport& transport) {
   const auto* stdio = std::get_if<StdioTransport>(&transport);
   const auto* http = std::get_if<HttpTransport>(&transport);
   const auto& keys = stdio != nullptr ? stdio->env_keys : http->header_keys;
@@ -25,7 +25,8 @@ Result<Loaded> load_secrets(Secrets& secrets, const std::string& id, const McpTr
   if (keys.empty() && !has_bearer) {
     return out;
   }
-  if (auto reloaded = secrets.reload(); !reloaded) {
+  auto& secrets = services.secrets;
+  if (auto reloaded = secrets.reload_soon(services.vault_writer); !reloaded) {
     return fail(reloaded.error());
   }
   for (const auto& key : keys) {
@@ -51,9 +52,8 @@ Result<Loaded> load_secrets(Secrets& secrets, const std::string& id, const McpTr
 /// @return a connected client, or the (redacted) error.
 // cppcheck-suppress passedByValue -- a coroutine must own its arguments across suspensions
 Task<Result<std::shared_ptr<McpClient>>> attempt(Services services, McpServer server, Clock::time_point deadline) {
-  auto loaded = co_await off_worker(services.workers, [&secrets = services.secrets, id = server.id,
-                                                       transport = server.transport] {
-    return load_secrets(secrets, id, transport);
+  auto loaded = co_await off_worker(services.workers, [&services, &server] {
+    return load_secrets(services, server.id, server.transport);
   });
   if (!loaded) {
     co_return fail(loaded.error());
@@ -99,7 +99,8 @@ Task<Result<std::shared_ptr<McpClient>>> connect(Services services, McpServer se
   if (outcome->value) {
     co_return std::move(*outcome->value);
   }
-  co_return fail(server.name + " did not finish connecting within " + format_duration(limit));
+  co_return fail(server.name + " did not finish connecting within " + format_duration(limit) +
+                 (services.secrets.waiting() ? ". " + std::string{kKeychainPrompt} : ""));
 }
 
 }  // namespace sumeru::mcp

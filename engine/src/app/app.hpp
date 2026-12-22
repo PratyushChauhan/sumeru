@@ -44,11 +44,16 @@ class App {
   /// @return ok after every key's token is re-read (creating missing ones) into `tokens`.
   Task<Status> reload_tokens();
 
+  /// Call before exiting: a renewed sign-in may still be on its way to the keychain.
+  /// @return after queued vault writes finish; 3 s at most, as one may be stuck behind a prompt.
+  void finish_writes();
+
   asio::io_context& ctx;
   asio::thread_pool workers{4};
   AsyncMutex sign_ins;  ///< one browser OAuth sign-in at a time
   std::filesystem::path dir;
   Secrets secrets;
+  asio::thread_pool vault_writer{1};  ///< every Secrets write (after `secrets`: joined first)
   HttpClient http;
   Services services;
   AppConfig config;

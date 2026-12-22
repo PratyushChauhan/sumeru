@@ -6,6 +6,8 @@
 
 #include <algorithm>
 #include <chrono>
+#include <future>
+#include <memory>
 #include <utility>
 #include <variant>
 
@@ -18,6 +20,13 @@ constexpr std::string_view kTokenUser = "endpoint-token";
 constexpr std::string_view kVaultUser = "vault";
 /// Longest wait for `vault.lock`: covers a slow migration prompt in another process.
 constexpr std::chrono::minutes kVaultWait{10};
+/// A keychain call normally takes milliseconds; past this it is waiting for a person.
+constexpr std::chrono::milliseconds kPromptAfter{2000};
+
+/// @return the steady clock in ms.
+std::int64_t steady_ms() {
+  return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
 
 /// @param value user-id fragment. @return it with `%` as %25 and `:` as %3A.
 std::string encode_part(std::string_view value) {
@@ -70,15 +79,29 @@ std::vector<std::string> minus(const std::vector<std::string>& from, const std::
 Secrets::Secrets(SecretBackend backend, std::filesystem::path dir, std::string service)
     : backend_{backend}, dir_{std::move(dir)}, service_{std::move(service)} {}
 
-Result<std::optional<FileLock>> Secrets::lock_vault() const {
-  if (backend_ == SecretBackend::memory) {
-    return std::optional<FileLock>{};
+Secrets::StoreLock::StoreLock(Secrets& secrets) : held{secrets.store_}, since{&secrets.since_} { *since = steady_ms(); }
+
+Secrets::StoreLock::~StoreLock() {
+  if (held.owns_lock()) {  // not moved from
+    *since = 0;
   }
-  auto lock = lock_file(dir_, "vault.lock", kVaultWait);
-  if (!lock) {
-    return fail("couldn't lock the secret vault (" + lock.error().message + "); retry");
+}
+
+bool Secrets::waiting() const {
+  const auto since = since_.load();
+  return since != 0 && steady_ms() - since > kPromptAfter.count();
+}
+
+Result<Secrets::StoreLock> Secrets::lock_vault() {
+  StoreLock out{*this};
+  if (backend_ == SecretBackend::keychain) {
+    auto lock = lock_file(dir_, "vault.lock", kVaultWait);
+    if (!lock) {
+      return fail("couldn't lock the secret vault (" + lock.error().message + "); retry");
+    }
+    out.file.emplace(std::move(*lock));
   }
-  return std::optional<FileLock>{std::move(*lock)};
+  return out;
 }
 
 Result<std::optional<std::string>> Secrets::item_get(const std::string& account) const {
@@ -114,7 +137,7 @@ Result<std::vector<std::string>> Secrets::item_accounts() const {
   return out;
 }
 
-Result<std::map<std::string, std::string>> Secrets::load_vault() {
+Result<Secrets::Vault> Secrets::load_vault() {
   const std::string vault{kVaultUser};
   const auto json = item_get(vault);
   if (!json) {
@@ -151,65 +174,86 @@ Result<std::map<std::string, std::string>> Secrets::load_vault() {
   return map;
 }
 
+void Secrets::set_cache(Vault map) {
+  const std::lock_guard guard{mutex_};
+  for (const auto& [user, value] : unsaved_) {
+    map.insert_or_assign(user, value);
+  }
+  cache_ = std::move(map);
+}
+
 Status Secrets::reload() {
-  auto lock = lock_vault();
+  const auto lock = lock_vault();
   if (!lock) {
     return fail(lock.error());
-  }
-  // Keychain: cached readers don't wait for the read (vault.lock keeps writers out). Memory has no
-  // file lock, so mutex_ is held throughout.
-  std::unique_lock held{mutex_, std::defer_lock};
-  if (!*lock) {
-    held.lock();
   }
   auto map = load_vault();
   if (!map) {
     return fail(map.error());
   }
-  if (!held.owns_lock()) {
-    held.lock();
-  }
-  cache_ = std::move(*map);
+  set_cache(std::move(*map));
   return {};
 }
 
+Status Secrets::reload_soon(asio::thread_pool& writer) {
+  {
+    const std::unique_lock guard{mutex_};
+    if (!cache_) {
+      return {};  // the first read loads it
+    }
+  }
+  if (waiting()) {
+    return {};
+  }
+  const auto done = std::make_shared<std::promise<Status>>();
+  auto reloaded = done->get_future();
+  asio::post(writer, [this, done] { done->set_value(reload()); });
+  return reloaded.wait_for(kPromptAfter) == std::future_status::ready ? reloaded.get() : Status{};
+}
+
 MaybeSecret Secrets::vault_get(const std::string& user) {
-  std::unique_lock cache{mutex_};
-  std::optional<FileLock> file;  // released before mutex_ (declared after it)
-  if (const bool cold = !cache_; cold) {  // wait for vault.lock without holding mutex_
-    cache.unlock();
-    auto lock = lock_vault();
+  const auto cached = [this] {
+    const std::lock_guard guard{mutex_};
+    return cache_.has_value();
+  };
+  if (!cached()) {
+    const auto lock = lock_vault();
     if (!lock) {
       return fail(lock.error());
     }
-    file = std::move(*lock);
-    cache.lock();
-  }
-  if (!cache_) {  // still cold: no other thread loaded it meanwhile
-    auto map = load_vault();
-    if (!map) {
-      return fail(map.error());
+    if (!cached()) {  // still cold: no other thread loaded it meanwhile
+      auto map = load_vault();
+      if (!map) {
+        return fail(map.error());
+      }
+      set_cache(std::move(*map));
     }
-    cache_ = std::move(*map);
+  }
+  const std::lock_guard guard{mutex_};
+  if (!cache_) {
+    return std::nullopt;  // unreachable: nothing clears a loaded cache
   }
   const auto it = cache_->find(user);
-  if (it == cache_->end() || it->second.empty()) {
-    return std::nullopt;
-  }
-  return it->second;
+  return it == cache_->end() || it->second.empty() ? std::nullopt : std::optional{it->second};
 }
 
 Status Secrets::edit_vault(const Edits& edits) {
-  auto lock = lock_vault();
+  const auto lock = lock_vault();
   if (!lock) {
     return fail(lock.error());
   }
-  const std::lock_guard guard{mutex_};
   auto map = load_vault();
   if (!map) {
     return fail(map.error());
   }
   const auto before = *map;
+  const auto held = [this] {
+    const std::lock_guard guard{mutex_};
+    return unsaved_;
+  }();
+  for (const auto& [user, value] : held) {
+    map->insert_or_assign(user, value);
+  }
   for (const auto& [user, value] : edits) {
     if (value) {
       map->insert_or_assign(user, *value);
@@ -226,8 +270,29 @@ Status Secrets::edit_vault(const Edits& edits) {
       return fail(written.error());
     }
   }
-  cache_ = std::move(*map);
+  {
+    const std::lock_guard guard{mutex_};
+    std::erase_if(unsaved_, [&held](const auto& item) {  // keep any held since
+      const auto it = held.find(item.first);
+      return it != held.end() && it->second == item.second;
+    });
+  }
+  set_cache(std::move(*map));
   return {};
+}
+
+void Secrets::hold_tokens(std::string_view mcp_id, const std::string& access, const std::optional<std::string>& refresh) {
+  const std::lock_guard guard{mutex_};
+  const auto hold = [this](const std::string& user, const std::string& value) {
+    unsaved_.insert_or_assign(user, value);
+    if (cache_) {
+      cache_->insert_or_assign(user, value);
+    }
+  };
+  hold(bearer_user(mcp_id), access);
+  if (refresh) {
+    hold(secret_user("oauth", mcp_id, "refresh_token"), *refresh);
+  }
 }
 
 Result<std::string> Secrets::ensure_key_token(std::string_view key_id) {

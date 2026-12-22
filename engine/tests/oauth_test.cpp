@@ -96,7 +96,8 @@ struct Env {
   Secrets secrets{SecretBackend::memory, std::filesystem::temp_directory_path()};
   HttpClient http{ctx.get_executor()};
   AsyncMutex flows{ctx.get_executor()};
-  Services services{ctx.get_executor(), workers, secrets, http, flows};
+  asio::thread_pool writer{1};
+  Services services{ctx.get_executor(), workers, writer, secrets, http, flows};
   test::tcp::acceptor acceptor = test::listen(ctx);
   FakeAuth fake{};
 };

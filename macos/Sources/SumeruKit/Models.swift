@@ -4,7 +4,11 @@ import Foundation
 public struct Status: Codable, Equatable, Sendable {
     public var running: Bool
     public var endpoint: String
-    public init(running: Bool, endpoint: String) { self.running = running; self.endpoint = endpoint }
+    /// What the engine is waiting for the user to do (e.g. answer a keychain prompt), if anything.
+    public var notice: String?
+    public init(running: Bool, endpoint: String, notice: String? = nil) {
+        self.running = running; self.endpoint = endpoint; self.notice = notice
+    }
 }
 
 /// How Sumeru reaches an upstream MCP (the engine's `McpTransport`, tagged by `kind`).
