@@ -34,7 +34,7 @@ namespace {
 /// @param app app state. @param server a server. @param oauth also delete its OAuth client and tokens.
 /// @return ok after deleting the secrets its transport names.
 Task<Status> delete_secrets(App& app, McpServer server, bool oauth) {
-  co_return co_await off_worker(app.workers, [&app, server = std::move(server), oauth]() -> Status {
+  co_return co_await off_worker(app.vault_writer, [&app, server = std::move(server), oauth]() -> Status {
     if (const auto* stdio = std::get_if<StdioTransport>(&server.transport)) {
       return app.secrets.remove(server.id, stdio->env_keys, {}, false);
     }
@@ -71,7 +71,7 @@ Task<Result<std::optional<McpServer>>> save_server(App& app, const McpServer& se
   if (auto unique = validate_unique(edit->config, server, it != servers.end()); !unique) {
     co_return fail(unique.error());
   }
-  const auto stored = co_await off_worker(app.workers, [&app, &server, &secrets] { return app.secrets.store(server.id, secrets); });
+  const auto stored = co_await off_worker(app.vault_writer, [&app, &server, &secrets] { return app.secrets.store(server.id, secrets); });
   if (!stored) {
     co_return fail(stored.error());
   }
@@ -94,7 +94,14 @@ Value connected(std::size_t count) { return Value(std::format("connected ({} too
 
 Task<Result<Value>> get_status(App& app) {
   const bool running = app.gateway.running || co_await existing_endpoint_healthy(app.services, app.default_token());
-  co_return Value{{"endpoint", std::string{kEndpointUrl}}, {"running", running}};
+  Value status{{"endpoint", std::string{kEndpointUrl}}, {"running", running}};
+  if (app.config.callback_url) {
+    status["callback_url"] = *app.config.callback_url;
+  }
+  if (app.secrets.waiting()) {
+    status["notice"] = std::string{kKeychainPrompt};
+  }
+  co_return status;
 }
 
 Result<Value> list_servers(const App& app) { return to_value(app.config.servers); }
@@ -120,7 +127,7 @@ Task<Result<Value>> upsert_server(App& app, const std::string& params) {
     co_return fail(previous.error());
   }
   if (*previous) {
-    const auto pruned = co_await off_worker(app.workers, [&app, &previous, &server] { return app.secrets.prune(**previous, server); });
+    const auto pruned = co_await off_worker(app.vault_writer, [&app, &previous, &server] { return app.secrets.prune(**previous, server); });
     if (!pruned) {
       co_return fail(pruned.error());
     }
@@ -203,7 +210,7 @@ Task<Result<Value>> test_draft(App& app, const std::string& params) {
   if (auto valid = validate_server(server); !valid) {
     co_return fail(valid.error());
   }
-  const auto stored = co_await off_worker(app.workers, [&app, &server, &a] { return app.secrets.store(server.id, a->secrets); });
+  const auto stored = co_await off_worker(app.vault_writer, [&app, &server, &a] { return app.secrets.store(server.id, a->secrets); });
   if (!stored) {
     co_return fail(stored.error());
   }

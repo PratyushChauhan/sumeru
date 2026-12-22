@@ -1,5 +1,5 @@
 #pragma once
-// The gateway's MCP server, shared by HTTP and stdio: JSON-RPC message parsing and the three
+// The gateway's MCP server, shared by HTTP and stdio: JSON-RPC message parsing and the
 // meta-tools. Byte-compatible with the Rust gateway (rmcp 2.2): same key order, error codes and
 // texts (tests/golden/gateway). Runs on the engine thread.
 
@@ -79,7 +79,7 @@ std::optional<McpServer> scoped(const App& app, std::string_view key_id, std::st
 /// `{"result": ...}` (Cursor validates structuredContent as an object).
 Json cursor_safe_tool_result(Json result);
 
-/// @return the tools/list `tools` array (exact rmcp/schemars output).
+/// @return the tools/list `tools` array (rmcp/schemars format).
 std::string_view tools_json();
 
 }  // namespace mcp

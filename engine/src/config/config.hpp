@@ -57,6 +57,8 @@ struct ApiKey {
   std::string name;
   KeyMode mode = KeyMode::exclude;
   std::vector<std::string> mcp_ids;
+  /// Its agents may change Sumeru (`manage_sumeru`). Only the user turns this on, in the app or CLI.
+  std::optional<bool> manage{};
 
   /// @param mcp_id an MCP id. @return true when this key may reach it.
   [[nodiscard]] bool allows(std::string_view mcp_id) const;
@@ -67,6 +69,9 @@ struct ApiKey {
 struct AppConfig {
   std::vector<McpServer> servers;
   std::vector<ApiKey> keys;
+  /// Where a browser on another device reaches the OAuth callback, e.g. a private Tailscale address
+  /// (`https://…/oauth/callback`); unset: only this computer's browser does.
+  std::optional<std::string> callback_url{};
 
   /// @param id_or_name key id, or name ignoring case and surrounding spaces. @return the key, if any.
   [[nodiscard]] const ApiKey* find_key(std::string_view id_or_name) const;

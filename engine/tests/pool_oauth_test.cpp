@@ -4,11 +4,15 @@
 #include "config/secrets.hpp"
 #include "mcp_fixture.hpp"
 #include "net/http.hpp"
+#include "secrets_peer.hpp"
 
 #include <doctest/doctest.h>
 
 #include <map>
+#include <mutex>
 #include <string>
+#include <string_view>
+#include <utility>
 
 namespace sumeru {
 namespace {
@@ -81,7 +85,8 @@ TEST_CASE("expired_oauth_token_is_refreshed_then_reconnects") {
   Secrets secrets{SecretBackend::memory, std::filesystem::temp_directory_path()};
   HttpClient http{ctx.get_executor()};
   AsyncMutex flows{ctx.get_executor()};
-  Services services{ctx.get_executor(), workers, secrets, http, flows};
+  asio::thread_pool writer{1};
+  Services services{ctx.get_executor(), workers, writer, secrets, http, flows};
   auto acceptor = test::listen(ctx);
   const FakeOAuthMcp fake{.base = test::url(acceptor, "")};
   auto handle = [&fake](test::tcp::socket& socket, const test::Request& request) -> Task<void> {
@@ -91,7 +96,10 @@ TEST_CASE("expired_oauth_token_is_refreshed_then_reconnects") {
 
   const auto server = expired(secrets, fake.base, "refresh-ok", "rt");
   Pool pool{services};
-  const auto tools = test::run(ctx, pool.list_tools(server));
+  const auto tools = [&] {
+    const std::lock_guard prompt{SecretsTestPeer::store(secrets)};  // the save waits at a keychain prompt
+    return test::run(ctx, pool.list_tools(server));
+  }();
   REQUIRE_MESSAGE(tools.has_value(), tools.error_or(""));
   CHECK(test::str(tools->at(0), "name") == "ping");
   CHECK(secrets.bearer(server.id).value_or(std::nullopt) == "new");
@@ -101,6 +109,14 @@ TEST_CASE("expired_oauth_token_is_refreshed_then_reconnects") {
   Pool fresh{services};
   const auto error = test::run(ctx, fresh.list_tools(revoked)).error_or("");
   CHECK_MESSAGE(error.find("Fake session expired; sign in again") != std::string::npos, error);
+
+  auto& vault = SecretsTestPeer::memory(secrets)["vault"];  // another process renews it in the keychain
+  for (const auto& [old, renewed] : {std::pair{R"("old")", R"("new")"}, std::pair{R"("revoked")", R"("rt3")"}}) {
+    REQUIRE(vault.find(old) != std::string::npos);
+    vault.replace(vault.find(old), std::string_view{old}.size(), renewed);
+  }
+  const auto renewed = test::run(ctx, fresh.list_tools(revoked));
+  CHECK_MESSAGE(renewed.has_value(), renewed.error_or(""));
 }
 
 }  // namespace

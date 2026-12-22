@@ -24,15 +24,17 @@
 
 ## Gateway tools
 
-Sumeru exposes exactly three MCP tools:
+Sumeru exposes four MCP tools, plus `manage_sumeru` for keys you allow:
 
 | Tool | Inputs | Outputs |
 | --- | --- | --- |
 | `list_mcps` | none | configured MCP ids, names, transports, enabled flags |
 | `list_mcp_tools` | `mcp_id` | upstream tool names, descriptions, schemas |
 | `execute_mcp_tool` | `mcp_id`, `tool_name`, `arguments?` | upstream `CallToolResult` |
+| `sign_in_mcp` | `mcp_id`, `callback_url?` | a sign-in link, then `signed_in` once the user is done ([OAuth](./oauth.md#sign-in-from-your-agent)) |
+| `manage_sumeru` | `action`, `params?` | adds, changes and removes MCPs and keys; only listed for keys you allow ([Let agents manage Sumeru](./cookbook/scoped-keys.md#let-agents-manage-sumeru)) |
 
-All three are scoped by the request's API key: MCPs outside it are not listed and return `unknown mcp_id`.
+The first four are scoped by the request's API key: MCPs outside it are not listed and return `unknown mcp_id`.
 
 ## Lifecycle
 
@@ -47,6 +49,7 @@ All three are scoped by the request's API key: MCPs outside it are not listed an
 - Config: app config dir `/sumeru/servers.json`
 - Secrets: one OS keychain item, `sumeru` / `vault`, a JSON map (Default key token: `endpoint-token`; other keys: `key:<id>`)
 - A failed keychain read (denied prompt, lock timeout) fails the action; it is never treated as a missing secret, so saving an MCP can't delete its stored token
+- An unanswered keychain prompt doesn't stop MCPs whose secrets are already loaded; a renewed sign-in is used at once and saved when you answer. Meanwhile the app, `get_status` (`notice`) and connection timeouts say Sumeru is waiting for the keychain
 - Funnel binds only to `127.0.0.1`
 - Stdio commands are argv-based (no shell strings)
 - Upstream tool metadata/output is untrusted data

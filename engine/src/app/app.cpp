@@ -1,6 +1,8 @@
 #include "app/app.hpp"
 
 #include <algorithm>
+#include <chrono>
+#include <future>
 #include <utility>
 
 namespace sumeru {
@@ -19,7 +21,7 @@ App::App(asio::io_context& io, std::filesystem::path config_path, SecretBackend 
       dir{std::move(config_path)},
       secrets{backend, dir},
       http{io.get_executor()},
-      services{io.get_executor(), workers, secrets, http, sign_ins},
+      services{io.get_executor(), workers, vault_writer, secrets, http, sign_ins},
       config{std::move(initial)},
       pool{services},
       lifecycle{io.get_executor()},
@@ -43,12 +45,21 @@ Task<Status> App::reload_tokens() {
   if (!one) {
     co_return fail("too many token reloads are waiting");
   }
-  auto loaded = co_await off_worker(workers, [this, snapshot = config] { return secrets.key_tokens(snapshot); });
+  auto loaded = co_await off_worker(vault_writer, [this, snapshot = config] { return secrets.key_tokens(snapshot); });
   if (!loaded) {
     co_return fail(loaded.error());
   }
   tokens = std::move(*loaded);
   co_return Status{};
+}
+
+void App::finish_writes() {
+  const auto done = std::make_shared<std::promise<void>>();
+  const auto written = done->get_future();
+  asio::post(vault_writer, [done] { done->set_value(); });
+  if (written.wait_for(std::chrono::seconds{3}) != std::future_status::ready) {
+    log_error("exiting", "a keychain write is still waiting");
+  }
 }
 
 }  // namespace sumeru

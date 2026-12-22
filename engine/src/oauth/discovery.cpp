@@ -245,7 +245,7 @@ Result<std::string> build_authorize_url(const AuthorizeUrl& in) {
   if (!parsed) {
     return fail(parsed.error().message());
   }
-  Form query{{"response_type", "code"}, {"client_id", in.client_id}, {"redirect_uri", std::string{kRedirectUri}},
+  Form query{{"response_type", "code"}, {"client_id", in.client_id}, {"redirect_uri", in.redirect},
              {"state", in.state}, {"code_challenge", in.challenge}, {"code_challenge_method", "S256"}};
   if (!in.scopes.empty()) {
     std::string scope;
@@ -309,9 +309,14 @@ Task<Result<std::optional<Discovery>>> discover(Services& services, std::string 
   co_return Discovery{.resource = std::move(*resource), .meta = std::move(*meta)};
 }
 
-Task<Result<Client>> register_client(Services& services, std::string endpoint) {
+// cppcheck-suppress passedByValue -- a coroutine must own its arguments across suspensions
+Task<Result<Client>> register_client(Services& services, std::string endpoint, std::optional<std::string> callback) {
+  Json::array_t redirects{std::string{kRedirectUri}};
+  if (callback) {
+    redirects.emplace_back(*callback);
+  }
   auto body = to_json(Json{{"client_name", "sumeru"},
-                           {"redirect_uris", Json::array_t{std::string{kRedirectUri}}},
+                           {"redirect_uris", std::move(redirects)},
                            {"grant_types", Json::array_t{"authorization_code", "refresh_token"}},
                            {"response_types", Json::array_t{"code"}},
                            {"token_endpoint_auth_method", "none"},
@@ -332,7 +337,7 @@ Task<Result<Client>> register_client(Services& services, std::string endpoint) {
   if (!reg || !reg->client_id) {
     co_return fail(redact(reg ? std::string{"missing field `client_id`"} : reg.error()));
   }
-  co_return Client{.id = std::move(*reg->client_id), .secret = std::move(reg->client_secret)};
+  co_return Client{.id = std::move(*reg->client_id), .secret = std::move(reg->client_secret), .callback = std::move(callback)};
 }
 
 // cppcheck-suppress passedByValue -- a coroutine must own its arguments across suspensions
@@ -341,8 +346,9 @@ Task<Result<IssuedTokens>> token_request(Services& services, std::string endpoin
       services, HttpRequest{.method = bhttp::verb::post, .url = std::move(endpoint),
                             .headers = {{"Content-Type", "application/x-www-form-urlencoded"}},
                             .body = form_encode(form)});
-  if (!response) {
-    co_return fail(redact(response.error()));
+  if (!response || response->status == 429 || response->status >= 500) {
+    co_return fail(std::string{kUnavailable} + (response ? "token exchange HTTP " + status_text(response->status) + ": " + redact(response->body)
+                                                         : redact(response.error())));
   }
   auto parsed = parse_json<TokenResponse>(response->body);
   if (!parsed) {

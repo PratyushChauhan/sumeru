@@ -11,11 +11,16 @@ struct UpsertKey {
   std::string name;
   KeyMode mode = KeyMode::exclude;
   std::vector<std::string> mcpIds;
+  std::optional<bool> manage;  ///< absent: unchanged
 };
 struct KeyAccess {
   std::string keyId;
   std::string mcpId;
   bool allow = false;
+};
+struct KeyManage {
+  std::string id;
+  bool manage = false;
 };
 
 }  // namespace sumeru::api_wire
@@ -38,11 +43,15 @@ Value list_keys(const App& app) {
   for (const auto& key : app.config.keys) {
     const auto token = std::ranges::find(app.tokens, key.id, &KeyTokens::value_type::first);
     Value::array_t ids{key.mcp_ids.begin(), key.mcp_ids.end()};
-    out.push_back(Value{{"id", key.id},
-                        {"mcp_ids", std::move(ids)},
-                        {"mode", key.mode == KeyMode::include ? "include" : "exclude"},
-                        {"name", key.name},
-                        {"token", token == app.tokens.end() ? std::string{} : token->second}});
+    Value entry{{"id", key.id},
+                {"mcp_ids", std::move(ids)},
+                {"mode", key.mode == KeyMode::include ? "include" : "exclude"},
+                {"name", key.name},
+                {"token", token == app.tokens.end() ? std::string{} : token->second}};
+    if (key.manage.value_or(false)) {
+      entry["manage"] = true;
+    }
+    out.push_back(std::move(entry));
   }
   return Value(std::move(out));
 }
@@ -56,8 +65,8 @@ Task<Result<Value>> upsert_key(App& app, const std::string& params) {
   if (!id) {
     co_return fail(id.error());
   }
-  const ApiKey key{*id, trim(a->name), a->mode, a->mcpIds};
-  const auto saved = co_await edit_config(app, [&key](AppConfig& cfg) -> Status {
+  ApiKey key{*id, trim(a->name), a->mode, a->mcpIds, a->manage};
+  const auto saved = co_await edit_config(app, [&key, &a](AppConfig& cfg) -> Status {
     if (auto valid = validate_key(cfg, key); !valid) {
       return valid;
     }
@@ -65,6 +74,7 @@ Task<Result<Value>> upsert_key(App& app, const std::string& params) {
     if (it == cfg.keys.end()) {
       cfg.keys.push_back(key);
     } else {
+      key.manage = a->manage ? a->manage : it->manage;
       *it = key;
     }
     return {};
@@ -97,6 +107,22 @@ Task<Result<Value>> set_key_access(App& app, const std::string& params) {
   co_return done ? Result<Value>{Value(nullptr)} : fail(done.error());
 }
 
+Task<Result<Value>> set_key_manage(App& app, const std::string& params) {
+  const auto a = params_as<api_wire::KeyManage>(params, "KeyManage", {"id", "manage"});
+  if (!a) {
+    co_return fail(a.error());
+  }
+  const auto done = co_await edit_config(app, [&a](AppConfig& cfg) -> Status {
+    const auto key = std::ranges::find(cfg.keys, a->id, &ApiKey::id);
+    if (key == cfg.keys.end()) {
+      return fail("unknown key");
+    }
+    key->manage = a->manage;
+    return {};
+  });
+  co_return done ? Result<Value>{Value(nullptr)} : fail(done.error());
+}
+
 Task<Result<Value>> remove_key(App& app, const std::string& params) {
   const auto a = params_as<api_wire::IdParam>(params, "IdParam", {"id"});
   if (!a) {
@@ -112,7 +138,7 @@ Task<Result<Value>> remove_key(App& app, const std::string& params) {
   if (!removed) {
     co_return fail(removed.error());
   }
-  if (auto deleted = co_await off_worker(app.workers, [&app, &a] { return app.secrets.delete_key_token(a->id); }); !deleted) {
+  if (auto deleted = co_await off_worker(app.vault_writer, [&app, &a] { return app.secrets.delete_key_token(a->id); }); !deleted) {
     co_return fail(deleted.error());
   }
   const auto reloaded = co_await app.reload_tokens();
@@ -124,7 +150,7 @@ Task<Result<Value>> rotate_key(App& app, const std::string& params) {
   if (!a) {
     co_return fail(a.error());
   }
-  auto token = co_await off_worker(app.workers, [&app, &a] { return app.secrets.rotate_key_token(a->id); });
+  auto token = co_await off_worker(app.vault_writer, [&app, &a] { return app.secrets.rotate_key_token(a->id); });
   if (!token) {
     co_return fail(token.error());
   }

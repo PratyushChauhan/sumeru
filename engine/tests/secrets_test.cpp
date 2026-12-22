@@ -2,23 +2,17 @@
 #include "config/secrets.hpp"
 
 #include "core/json.hpp"
+#include "secrets_peer.hpp"
 
 #include <doctest/doctest.h>
 
 #include <filesystem>
 #include <map>
+#include <mutex>
 #include <optional>
 #include <string>
 
 namespace sumeru {
-
-/// Test seam (a friend of Secrets): the memory store and the cache.
-struct SecretsTestPeer {
-  /// @param s secrets. @return its memory store (account -> value; "vault" holds the JSON map).
-  static std::map<std::string, std::string>& memory(Secrets& s) { return s.memory_; }
-  /// @param s secrets. @return its cached vault.
-  static std::optional<std::map<std::string, std::string>>& cache(Secrets& s) { return s.cache_; }
-};
 
 namespace {
 
@@ -154,6 +148,36 @@ TEST_CASE("oauth clients, sessions, prune and no-op edits") {
   const auto text = Peer::memory(s).at("vault");
   CHECK(s.remove("m", {"absent"}, {}, false).has_value());
   CHECK(Peer::memory(s).at("vault") == text);  // nothing changed, so nothing was written
+}
+
+TEST_CASE("a stuck keychain write doesn't hold up cached reads or renewed tokens") {
+  auto s = memory_secrets();
+  CHECK(s.store("m", SecretMap{.env = {}, .headers = {}, .bearer = "old"}).has_value());
+  CHECK_FALSE(s.waiting());
+  {
+    const std::lock_guard prompt{Peer::store(s)};  // a writer is waiting at the keychain prompt
+    Peer::since(s) = 1;                            // ... since long ago
+    CHECK(s.waiting());
+    CHECK(show(s.bearer("m")) == "old");
+    s.hold_tokens("m", "new", "rt2");
+    CHECK(show(s.bearer("m")) == "new");
+    CHECK(show(s.oauth_refresh("m")) == "rt2");
+  }
+  CHECK(s.reload().has_value());  // re-reading the store doesn't bring the old token back
+  CHECK(show(s.bearer("m")) == "new");
+  CHECK(stored(s).at("hdr:m:authorization_bearer") == "old");
+  CHECK_FALSE(s.waiting());
+
+  const auto good = Peer::memory(s).at("vault");
+  Peer::memory(s)["vault"] = "{not json";
+  CHECK_FALSE(s.save_held().has_value());
+  CHECK(show(s.bearer("m")) == "new");  // still held
+  Peer::memory(s)["vault"] = good;
+  CHECK(s.store_bearer("other", "x").has_value());  // any later write saves them
+  CHECK(stored(s).at("hdr:m:authorization_bearer") == "new");
+  CHECK(s.store_bearer("m", "newer").has_value());  // and they don't come back after a newer sign-in
+  CHECK(s.reload().has_value());
+  CHECK(show(s.bearer("m")) == "newer");
 }
 
 }  // namespace

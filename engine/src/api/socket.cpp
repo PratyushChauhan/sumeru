@@ -29,6 +29,7 @@ namespace sumeru {
 namespace {
 
 using Socket = asio::local::stream_protocol::socket;
+constexpr auto kReplyWait = std::chrono::minutes{3};  ///< ask_engine: a sign-in wait plus connecting
 constexpr std::size_t kMaxEvents = 64;  ///< sign-in URLs forwarded per request (one is usual)
 
 /// One CLI connection.
@@ -158,6 +159,28 @@ Result<asio::local::stream_protocol::acceptor> listen_at(App& app, const std::fi
 }
 
 }  // namespace
+
+Task<Result<std::string>> ask_engine(App& app, std::string_view method, std::string_view params) {
+  std::string buffer = R"({"id":1,"method":")" + std::string{method} + R"(","params":)" + std::string{params} + "}\n";
+  Socket socket{app.ctx};
+  const auto path = (app.dir / kSocketName).string();
+  if (path.size() >= sizeof(sockaddr_un{}.sun_path) || std::get<0>(co_await socket.async_connect({path}, use))) {
+    co_return fail("Sumeru isn't running; open it (or run `sumeru engine`) and try again");
+  }
+  const auto sent = std::get<0>(co_await asio::async_write(socket, asio::buffer(buffer), use));
+  buffer.clear();
+  const auto read = std::get<0>(co_await asio::async_read_until(socket, asio::dynamic_buffer(buffer, kMaxLine), '\n',
+                                                                asio::cancel_after(kReplyWait, use)));
+  if (sent || read) {
+    co_return fail("Sumeru didn't answer: " + (sent ? sent : read).message());
+  }
+  const auto reply = parse_json<Value>(buffer);
+  if (!reply) {
+    co_return fail(reply.error());
+  }
+  const auto& error = field(*reply, "error");
+  co_return error.is_string() ? Result<std::string>{fail(string_of(error))} : write_value(field(*reply, "result"));
+}
 
 Task<void> serve_socket(App& app, [[maybe_unused]] FileLock lock) {
   std::error_code fs_error;

@@ -10,17 +10,18 @@ const call = (method, params = null) =>
     : Promise.reject(new Error("not running in the Sumeru desktop app"));
 
 /**
- * Inputs: none. Outputs: funnel status `{ running, endpoint }`.
+ * Inputs: none. Outputs: funnel status `{ running, endpoint, notice?, callback_url? }`
+ * (notice: what the user must do).
  */
 export const getStatus = () => call("get_status");
 
 /**
- * Inputs: none. Outputs: API keys `[{ id, name, mode, mcp_ids, token }]`.
+ * Inputs: none. Outputs: API keys `[{ id, name, mode, mcp_ids, token, manage? }]`.
  */
 export const listKeys = () => call("list_keys");
 
 /**
- * Inputs: `{ id?, name, mode, mcpIds }`. Outputs: saved key id.
+ * Inputs: `{ id?, name, mode, mcpIds, manage? }`. Outputs: saved key id.
  */
 export const upsertKey = (args) => call("upsert_key", args);
 
@@ -33,6 +34,11 @@ export const removeKey = (id) => call("remove_key", { id });
  * Inputs: key id. Outputs: the key's new token.
  */
 export const rotateKey = (id) => call("rotate_key", { id });
+
+/**
+ * Inputs: https address where other devices end an OAuth sign-in ("" clears it). Outputs: saved address.
+ */
+export const setCallbackUrl = (url) => call("set_callback_url", { url });
 
 /**
  * Inputs: none. Outputs: configured MCP server list.

@@ -26,6 +26,11 @@ Task<Result<std::string>> dispatch(App& app, std::string_view method, std::strin
 /// @return one reply line (no newline): `{"id", "result"}` or `{"id", "error"}`; a bad line gets id null.
 Task<std::string> handle_line(App& app, std::string line, SignInChannel* sign_in);
 
+/// For processes that aren't the engine (mcp-stdio): has the running one do it.
+/// @param app app state. @param method command name. @param params JSON params text.
+/// @return the result as JSON text, or its error; asks to open Sumeru when no engine runs.
+Task<Result<std::string>> ask_engine(App& app, std::string_view method, std::string_view params);
+
 /// @param app app state. @return after taking the store lock (5 s, else keeps waiting in the
 /// background), loading key tokens and starting the gateway; failures are logged.
 Task<void> autostart_gateway(App& app);

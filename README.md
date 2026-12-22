@@ -47,7 +47,7 @@ npm test              # JS tests
 
 CI:
 - PRs / manual: `.github/workflows/build.yml` builds the engine with clang-tidy, cppcheck, ASan and UBSan (zero warnings) and runs its tests on macOS and Linux, runs `npm run lint`, `npm test` and the Swift tests, then uploads the DMG and Linux packages as workflow artifacts
-- Push to `main`: `.github/workflows/release.yml` builds the native macOS app (`scripts/build-macos-app.sh`: SwiftUI shell in `macos/` + C++ engine, one ad-hoc signed universal DMG) and the Linux packages (`scripts/build-linux.sh`), and publishes them to a [GitHub Release](https://github.com/PratyushChauhan/sumeru/releases) tagged `v<version>` from `package.json` (currently `v0.5.0`). Re-pushes with the same version update that release’s assets. Releases also include portable CLI binaries (`sumeru-v*-linux-x64`, `darwin-arm64`, `darwin-x64`) plus `.sha256` checksums. The workflow also publishes the [`sumeru-mcp`](packages/cli) npm package through npm trusted publishing (GitHub OIDC, no token secret), skipping versions already on npm.
+- Push to `main`: `.github/workflows/release.yml` builds the native macOS app (`scripts/build-macos-app.sh`: SwiftUI shell in `macos/` + C++ engine, one ad-hoc signed universal DMG) and the Linux packages (`scripts/build-linux.sh`), and publishes them to a [GitHub Release](https://github.com/PratyushChauhan/sumeru/releases) tagged `v<version>` from `package.json` (currently `v0.6.0`). Re-pushes with the same version update that release’s assets. Releases also include portable CLI binaries (`sumeru-v*-linux-x64`, `darwin-arm64`, `darwin-x64`) plus `.sha256` checksums. The workflow also publishes the [`sumeru-mcp`](packages/cli) npm package through npm trusted publishing (GitHub OIDC, no token secret), skipping versions already on npm.
 - Bump release version in all package files: `npm run version:bump -- patch` (or `minor` / `major` / `0.2.12`)
 
 ## npm CLI
@@ -122,15 +122,17 @@ Token can also come from `SUMERU_TOKEN` or `--token`. Exit code `0` on pass.
 
 ## Gateway tools
 
-Sumeru exposes exactly three MCP tools:
+Sumeru exposes four MCP tools, plus `manage_sumeru` for keys you allow:
 
 | Tool | Inputs | Outputs |
 | --- | --- | --- |
 | `list_mcps` | none | configured MCP ids, names, transports, enabled flags |
 | `list_mcp_tools` | `mcp_id` | upstream tool names, descriptions, schemas |
 | `execute_mcp_tool` | `mcp_id`, `tool_name`, `arguments?` | upstream `CallToolResult` |
+| `sign_in_mcp` | `mcp_id`, `callback_url?` | a sign-in link, then `signed_in` once the user is done ([OAuth](docs/oauth.md#sign-in-from-your-agent)) |
+| `manage_sumeru` | `action`, `params?` | adds, changes and removes MCPs and keys; only listed for keys you allow ([Let agents manage Sumeru](docs/cookbook/scoped-keys.md#let-agents-manage-sumeru)) |
 
-All three are scoped by the request's API key: MCPs outside it are not listed and return `unknown mcp_id`. Stdio sessions pick a key with `sumeru mcp-stdio --key <name>` (default: the Default key).
+The first four are scoped by the request's API key: MCPs outside it are not listed and return `unknown mcp_id`. Stdio sessions pick a key with `sumeru mcp-stdio --key <name>` (default: the Default key).
 
 ## Upstream MCP formats
 

@@ -124,12 +124,22 @@ Value list_keys(const App& app);
 Task<Result<Value>> upsert_key(App& app, const std::string& params);
 Task<Result<Value>> remove_key(App& app, const std::string& params);
 Task<Result<Value>> set_key_access(App& app, const std::string& params);
+/// Lets agents with a key manage Sumeru, or not. Never reachable from `manage_sumeru`.
+Task<Result<Value>> set_key_manage(App& app, const std::string& params);
 Task<Result<Value>> rotate_key(App& app, const std::string& params);
 Task<Result<Value>> test_server(App& app, const std::string& params);
 Task<Result<Value>> test_draft(App& app, const std::string& params);
 Task<Result<Value>> probe_mcp_auth(App& app, const std::string& params);
 /// @param sign_in receives the sign-in URL (CLI), or null to open the browser.
 Task<Result<Value>> start_mcp_oauth(App& app, const std::string& params, SignInChannel* sign_in);
+/// Signs in to an MCP through an agent: `{"status": "pending", "url", "message"}` until the user is
+/// done, then `{"status": "signed_in", "tools"}`. Waits up to 45 s for a sign-in already under way.
+Task<Result<Value>> sign_in_mcp(App& app, const std::string& params);
+/// Sets where a browser on another device ends an OAuth sign-in (`AppConfig::callback_url`): `url` is
+/// an https address that forwards to 127.0.0.1:7342; null or empty clears it. Result: what was saved.
+Task<Result<Value>> set_callback_url(App& app, const std::string& params);
+/// @param app app state. Ends an agent's sign-in, if one waits (the app's own sign-in goes first).
+void cancel_agent_sign_in(App& app);
 /// Opens an http(s), cursor or vscode URL with the desktop's opener.
 Task<Result<Value>> open_url(App& app, const std::string& params);
 /// @return `~/.local/bin/sumeru` when it exists, else this executable's path.

@@ -17,6 +17,9 @@ namespace sumeru {
 
 inline constexpr std::string_view kRedirectUri = "http://127.0.0.1:7342/oauth/callback";
 
+/// Starts a `refresh` error that only signing in again fixes.
+inline constexpr std::string_view kExpired = "session expired; sign in again";
+
 /// Receives the authorize URL so terminal callers (the CLI) can print it. Senders use try_send
 /// and never wait; give it a capacity of at least 1.
 using SignInChannel = asio::experimental::channel<void(boost::system::error_code, std::string)>;
@@ -44,6 +47,7 @@ struct AuthorizeRequest {
   std::optional<std::string> client_secret;  ///< caller-supplied (blank = none)
   bool fresh_login = false;                  ///< adds prompt=login (another account on the same URL)
   bool open_browser = true;                  ///< false: only report the URL through `sign_in`
+  std::optional<std::string> callback{};     ///< https address that reaches kRedirectUri from other devices
 };
 
 /// One browser sign-in at a time (later calls wait). Stops, closing the callback listener, when
@@ -57,7 +61,7 @@ Task<Status> authorize(Services& services, AuthorizeRequest request, SignInChann
 
 /// @param services app services. @param url MCP URL. @param mcp_id MCP id.
 /// @return true after trading the saved refresh token for a new bearer; false when no refresh
-/// token or client is saved; an error asking to sign in again when the refresh is rejected.
+/// token or client is saved; an error starting with kExpired when the refresh is rejected.
 Task<Result<bool>> refresh(Services& services, std::string url, std::string mcp_id);
 
 }  // namespace sumeru

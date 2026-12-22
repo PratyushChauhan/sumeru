@@ -4,7 +4,14 @@ import Foundation
 public struct Status: Codable, Equatable, Sendable {
     public var running: Bool
     public var endpoint: String
-    public init(running: Bool, endpoint: String) { self.running = running; self.endpoint = endpoint }
+    /// What the engine is waiting for the user to do (e.g. answer a keychain prompt), if anything.
+    public var notice: String?
+    /// Where browsers on other devices end an OAuth sign-in, if set.
+    public var callbackUrl: String?
+    enum CodingKeys: String, CodingKey { case running, endpoint, notice, callbackUrl = "callback_url" }
+    public init(running: Bool, endpoint: String, notice: String? = nil, callbackUrl: String? = nil) {
+        self.running = running; self.endpoint = endpoint; self.notice = notice; self.callbackUrl = callbackUrl
+    }
 }
 
 /// How Sumeru reaches an upstream MCP (the engine's `McpTransport`, tagged by `kind`).
@@ -85,7 +92,9 @@ public struct ApiKey: Codable, Equatable, Identifiable, Sendable {
     public var mode: KeyMode
     public var mcpIds: [String]
     public var token: String
-    enum CodingKeys: String, CodingKey { case id, name, mode, token, mcpIds = "mcp_ids" }
+    /// Agents with this key may change Sumeru (absent when off).
+    public var manage: Bool?
+    enum CodingKeys: String, CodingKey { case id, name, mode, token, manage, mcpIds = "mcp_ids" }
     public init(id: String, name: String, mode: KeyMode, mcpIds: [String], token: String) {
         self.id = id; self.name = name; self.mode = mode; self.mcpIds = mcpIds; self.token = token
     }

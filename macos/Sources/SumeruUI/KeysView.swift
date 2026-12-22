@@ -16,7 +16,7 @@ struct KeysView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(k.name)
-                    Text("\(scopeLabel(k, model.servers)) · installs as \(agentServerName(k))")
+                    Text("\(scopeLabel(k, model.servers))\(k.manage == true ? " · manages Sumeru" : "") · installs as \(agentServerName(k))")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -46,6 +46,7 @@ struct KeyEditor: View {
     @State private var name = ""
     @State private var mode = KeyMode.exclude
     @State private var allowed: Set<String> = []
+    @State private var manage = false
 
     /// Inputs: servers. Outputs: switch binding, on when all are reachable; flipping it allows or blocks them all.
     private func reach(_ servers: [Server]) -> Binding<Bool> {
@@ -64,6 +65,12 @@ struct KeyEditor: View {
                 .pickerStyle(.segmented)
             } footer: {
                 Text(mode == .exclude ? "MCPs you add later are reachable with this key." : "MCPs you add later stay blocked until you allow them here.")
+                    .foregroundStyle(.secondary)
+            }
+            Section {
+                Toggle("Can manage Sumeru", isOn: $manage)
+            } footer: {
+                Text("Agents with this key can add, change and remove MCPs and keys. An MCP can run commands on this Mac.")
                     .foregroundStyle(.secondary)
             }
             Section("Reachable MCPs") {
@@ -85,7 +92,7 @@ struct KeyEditor: View {
                 Button("Save") {
                     Task {
                         let ids = scopeIds(mode, allowed: allowed, servers: model.servers)
-                        if await model.saveKey(id: key?.id, name: name.trimmingCharacters(in: .whitespaces), mode: mode, mcpIds: ids) { dismiss() }
+                        if await model.saveKey(id: key?.id, name: name.trimmingCharacters(in: .whitespaces), mode: mode, mcpIds: ids, manage: manage) { dismiss() }
                     }
                 }
                 .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -93,7 +100,7 @@ struct KeyEditor: View {
         }
         .onAppear {
             guard let key else { allowed = Set(model.servers.map(\.id)); return }
-            (name, mode) = (key.name, key.mode)
+            (name, mode, manage) = (key.name, key.mode, key.manage ?? false)
             allowed = Set(model.servers.filter { keyAllows(key, $0.id) }.map(\.id))
         }
     }

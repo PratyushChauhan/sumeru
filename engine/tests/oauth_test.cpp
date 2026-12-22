@@ -51,6 +51,7 @@ struct FakeAuth {
   unsigned token_status = 200;
   Fields token_form{};                    ///< the last token request
   std::string registration{};             ///< the last DCR body
+  bool loopback_only = false;             ///< refuse to register https redirect addresses
 
   /// @param socket connection. @param request one request. @return after answering it.
   Task<void> answer(test::tcp::socket& socket, const test::Request& request) {
@@ -67,10 +68,11 @@ struct FakeAuth {
                              "application/json");
     } else if (target == "/register") {
       registration = request.body();
-      co_await test::respond(socket, 201, R"({"client_id":"dcr-id"})", "application/json");
+      const bool refused = loopback_only && registration.contains("https://");
+      co_await test::respond(socket, refused ? 400 : 201, refused ? "invalid_redirect_uri" : R"({"client_id":"dcr-id"})", "application/json");
     } else if (target == "/token") {
       token_form = decode(request.body());
-      if (token_form["grant_type"] == "refresh_token") {
+      if (token_form["grant_type"] == "refresh_token" && token_status == 200) {
         const bool ok = token_form["refresh_token"] == "rt" && token_form["client_id"] == "cid";
         co_await test::respond(socket, ok ? 200 : 400,
                                ok ? R"({"access_token":"new","refresh_token":"rt2"})" : R"({"error":"invalid_grant"})",
@@ -96,7 +98,8 @@ struct Env {
   Secrets secrets{SecretBackend::memory, std::filesystem::temp_directory_path()};
   HttpClient http{ctx.get_executor()};
   AsyncMutex flows{ctx.get_executor()};
-  Services services{ctx.get_executor(), workers, secrets, http, flows};
+  asio::thread_pool writer{1};
+  Services services{ctx.get_executor(), workers, writer, secrets, http, flows};
   test::tcp::acceptor acceptor = test::listen(ctx);
   FakeAuth fake{};
 };
@@ -307,7 +310,7 @@ TEST_CASE("discover rejects metadata without a token endpoint") {
 
 TEST_CASE("register_client sends a public native client and reads its id") {
   Env env;
-  const auto client = test::run(env.ctx, oauth::register_client(env.services, env.fake.base + "/register"));
+  const auto client = test::run(env.ctx, oauth::register_client(env.services, env.fake.base + "/register", std::nullopt));
   REQUIRE_MESSAGE(client.has_value(), client.error_or(""));
   CHECK(client->id == "dcr-id");
   CHECK(!client->secret.has_value());
@@ -318,7 +321,7 @@ TEST_CASE("register_client sends a public native client and reads its id") {
   CHECK(env.fake.registration.contains(R"("redirect_uris":["http://127.0.0.1:7342/oauth/callback"])"));
   CHECK(env.fake.registration.contains(R"("grant_types":["authorization_code","refresh_token"])"));
 
-  const auto failed = test::run(env.ctx, oauth::register_client(env.services, env.fake.base + "/nope"));
+  const auto failed = test::run(env.ctx, oauth::register_client(env.services, env.fake.base + "/nope", std::nullopt));
   CHECK(failed.error_or("") == "client registration failed (404 Not Found): ");
 }
 
@@ -347,7 +350,7 @@ TEST_CASE("token_request reads tokens and provider errors as Rust did") {
   }
   env.fake.token_status = 500;
   env.fake.token_reply = "{}";
-  CHECK(test::run(env.ctx, request()).error_or("") == "token exchange HTTP 500 Internal Server Error: {}");
+  CHECK(test::run(env.ctx, request()).error_or("") == "the sign-in server is unavailable: token exchange HTTP 500 Internal Server Error: {}");
   env.fake.token_reply = "oops";
   CHECK(test::run(env.ctx, request()).error_or("").ends_with(": oops"));
 }
@@ -465,6 +468,40 @@ TEST_CASE("authorize signs in through DCR and saves the client and tokens") {
   CHECK(probed->scopes == std::vector<std::string>{"read", "write"});
 }
 
+TEST_CASE("a sign-in from another device ends at the callback address, unless the provider refuses it") {
+  Env env;
+  const std::string address = "https://mac.example.ts.net:7342/oauth/callback";
+  CHECK(env.secrets.store_oauth_client("m", "loopback-only", std::nullopt).has_value());
+  const auto sign_in = [&env](const std::optional<std::string>& callback) {  // @return the redirect_uri of the link, checked against the exchange
+    SignInChannel channel{env.ctx, 1};
+    const AuthorizeRequest request{.url = env.fake.base + "/mcp", .mcp_id = "m", .client_id = {}, .client_secret = {}, .open_browser = false, .callback = callback};
+    env.fake.registration.clear();
+    const auto played = test::run(env.ctx, play(env.services, channel, authorize(env.services, request, &channel), "code=c&state=STATE"));
+    REQUIRE_MESSAGE(played.has_value(), played.error_or(""));
+    CHECK(played->outcome.value_or(fail("none")).has_value());
+    auto url = query_of(played->url);
+    CHECK(env.fake.token_form["redirect_uri"] == url["redirect_uri"]);
+    return url["redirect_uri"];
+  };
+  CHECK(sign_in(address) == address);  // the saved client doesn't cover it: a new one is registered
+  CHECK(env.fake.registration.contains(R"("redirect_uris":["http://127.0.0.1:7342/oauth/callback",")" + address + "\"]"));
+  CHECK(env.secrets.oauth_client_id("m").value_or(std::nullopt) == "dcr-id");
+  CHECK(sign_in(address) == address);
+  CHECK(env.fake.registration.empty());  // now it does
+  CHECK(sign_in(std::nullopt) == kRedirectUri);  // the same client signs in on this computer
+  CHECK(env.fake.registration.empty());
+
+  env.fake.loopback_only = true;
+  CHECK(sign_in("https://other.example.ts.net/oauth/callback") == kRedirectUri);
+  env.fake.loopback_only = false;
+  CHECK(env.secrets.store_oauth_client("m", "public-app", std::nullopt, std::string{kRedirectUri}).has_value());
+  CHECK(sign_in(address) == kRedirectUri);  // the user's own app, saved without a secret
+  CHECK(env.secrets.oauth_client_callback("m").value_or(std::nullopt) == kRedirectUri);
+  CHECK(env.secrets.store_oauth_client("m", "own-app", "secret").has_value());
+  CHECK(sign_in(address) == kRedirectUri);  // the user's own app only has the documented address
+  CHECK(env.secrets.oauth_client_id("m").value_or(std::nullopt) == "own-app");
+}
+
 TEST_CASE("authorize uses the caller's client, requires secrets, and needs DCR otherwise") {
   Env env;
   env.fake.dcr = false;
@@ -485,6 +522,7 @@ TEST_CASE("authorize uses the caller's client, requires secrets, and needs DCR o
   CHECK(env.fake.token_form["client_id"] == "mine");
   CHECK(env.fake.token_form["client_secret"] == "shh");
   CHECK(env.secrets.oauth_client_secret("own").value_or(std::nullopt) == "shh");
+  CHECK(env.secrets.oauth_client_callback("own").value_or(std::nullopt) == kRedirectUri);  // kept as the user's own
   request.mcp_id = " ";
   CHECK(test::run(env.ctx, authorize(env.services, request, &channel)).error_or("") == "mcp id is required");
 }
@@ -539,9 +577,11 @@ TEST_CASE("refresh trades the saved refresh token, or says why it can't") {
   CHECK(env.secrets.bearer("r").value_or(std::nullopt) == "new");
   CHECK(env.secrets.oauth_refresh("r").value_or(std::nullopt) == "rt2");
   const auto rejected = test::run(env.ctx, refresh(env.services, url, "r"));  // rt2 is not accepted
-  CHECK(rejected.error_or("") == "token exchange failed: invalid_grant");
+  CHECK(rejected.error_or("") == "session expired; sign in again (token exchange failed: invalid_grant)");
+  env.fake.token_status = 503;  // an outage doesn't end the sign-in
+  CHECK(test::run(env.ctx, refresh(env.services, url, "r")).error_or("").starts_with("couldn't renew the sign-in (the sign-in server is unavailable"));
   CHECK(test::run(env.ctx, refresh(env.services, env.fake.base + "/plain", "r")).error_or("") ==
-        "this MCP no longer advertises OAuth");
+        "session expired; sign in again (this MCP no longer advertises OAuth)");
 }
 
 }  // namespace
