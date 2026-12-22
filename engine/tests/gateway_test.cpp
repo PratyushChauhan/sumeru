@@ -418,6 +418,10 @@ TEST_CASE("HTTP exchanges match the Rust gateway (golden)") {
     ++replayed;
   }
   CHECK(replayed == cases->size() - 1);
+  // Not recorded: integers beyond a double's 53 bits stay exact (serde_json kept them too).
+  const auto big = call(port, kDefaultToken, "execute_mcp_tool",
+                        R"({"mcp_id":"a","tool_name":"echo","arguments":{"id":1234567890123456789,"u":18446744073709551615}})");
+  CHECK(big.body.contains(R"({\"id\": 1234567890123456789, \"u\": 18446744073709551615})"));
 }
 
 /// @param fd readable fd. @param want lines expected. @return the lines read (waits up to 2 s for

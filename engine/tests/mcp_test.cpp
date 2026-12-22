@@ -4,6 +4,8 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
@@ -90,6 +92,11 @@ TEST_CASE("stdio: handshake, pagination, calls, env, server ping, and child exit
   CHECK(first_text(env.value_or(Json{})) == R"(["HOME", "PATH", "SECRET_TOKEN"])");
   const auto pinged = test::run(ctx, (*client)->call_tool("pinged", std::nullopt));
   CHECK(first_text(pinged.value_or(Json{})) == "true");
+  const auto big = test::run(ctx, (*client)->call_tool("big", std::nullopt));
+  CHECK(to_json(big.value_or(Json{})).value_or("") ==
+        R"({"content":[],"structuredContent":{"i":-9007199254740993,"u":18446744073709551615}})");
+  const auto sent = test::run(ctx, (*client)->call_tool("echo", Json{{"id", std::int64_t{1234567890123456789}}}));
+  CHECK(first_text(sent.value_or(Json{})) == R"({"id": 1234567890123456789})");
   const auto unknown = test::run(ctx, (*client)->request("nope/nope", Json{}, Clock::now() + 5s));
   CHECK(unknown.error_or("") == "Mcp error: -32601: Method not found");
   CHECK_FALSE((*client)->closed());
@@ -111,6 +118,39 @@ TEST_CASE("stdio: overlapping requests are matched by id") {
   CHECK(done.value_or(false));
   CHECK(order == std::vector<int>{1, 2, 0});
   std::ignore = test::run(ctx, [&]() -> Task<Result<bool>> { co_return (co_await (*client)->close(2s)).has_value(); }());
+  CHECK((*client)->closed());
+}
+
+TEST_CASE("stdio: closing lets the server exit by itself, but not for longer than the limit") {
+  asio::io_context ctx;
+  test::StdioScript script;
+  const auto close = [&](const Client& c, Clock::duration limit) {
+    std::ignore = test::run(ctx, [](Client held, Clock::duration wait) -> Task<Result<bool>> {
+      co_return (co_await held->close(wait)).has_value();
+    }(c, limit));
+  };
+  const auto client = test::run(ctx, McpClient::spawn(ctx.get_executor(), "python3", script.args(), {}, Clock::now() + 10s));
+  REQUIRE_MESSAGE(client.has_value(), client.error_or(""));
+  const auto started = Clock::now();
+  close(*client, 5s);
+  CHECK((*client)->closed());
+  CHECK(Clock::now() - started < 4s);
+  CHECK(std::filesystem::exists(script.dir / "spawns.log.eof"));
+  const auto stubborn = test::run(ctx, McpClient::spawn(ctx.get_executor(), "python3", {"-c", std::string{test::kStubbornServer}}, {}, Clock::now() + 10s));
+  REQUIRE_MESSAGE(stubborn.has_value(), stubborn.error_or(""));
+  const auto again = Clock::now();
+  close(*stubborn, 200ms);
+  CHECK((*stubborn)->closed());
+  CHECK(Clock::now() - again < 5s);
+}
+
+TEST_CASE("stdio: a write that times out closes the transport") {
+  asio::io_context ctx;
+  const auto client = test::run(ctx, McpClient::spawn(ctx.get_executor(), "python3", {"-c", std::string{test::kStubbornServer}}, {}, Clock::now() + 10s));
+  REQUIRE_MESSAGE(client.has_value(), client.error_or(""));
+  const Json params{{"text", std::string(std::size_t{4} << 20U, 'x')}};  // more than a pipe holds
+  const auto stuck = test::run(ctx, (*client)->request("tools/call", params, Clock::now() + 200ms));
+  CHECK(stuck.error_or("").starts_with("can't write to the upstream"));
   CHECK((*client)->closed());
 }
 
@@ -158,6 +198,7 @@ TEST_CASE("http: JSON and SSE replies, sessions, protocol header, pagination and
                                                    "tools/call", "tools/call", "tools/call", "tools/call"});
     std::ignore = test::run(ctx, [&]() -> Task<Result<bool>> { co_return (co_await (*client)->close(2s)).has_value(); }());
     CHECK(fake.deletes == 1);
+    CHECK(fake.pongs == (sse ? 7 : 0));  // initialize, two lists, four calls
     CHECK((*client)->closed());
   }
 }

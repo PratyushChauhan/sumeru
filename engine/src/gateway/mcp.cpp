@@ -80,7 +80,7 @@ std::string dump(const T& value) {
 
 /// @param json compact JSON. @return it with object keys sorted at every depth (serde_json::Value).
 std::string sorted(std::string_view json) {
-  const auto value = parse_json<glz::generic_sorted_i64>(json);
+  const auto value = parse_json<glz::generic_sorted_u64>(json);
   if (!value) {
     log_error("gateway json", value.error());
     return std::string{json};
@@ -110,7 +110,7 @@ bool is_object(const V* value) {
 }
 
 /// @param value absent, null or present. @return true when absent or null (serde's None).
-bool is_none(const Wire* value) { return value == nullptr || value->is_null(); }
+bool is_none(const Json* value) { return value == nullptr || value->is_null(); }
 
 /// @param id request id JSON. @param result result JSON. @return the JSON-RPC success response.
 std::string ok(std::string_view id, std::string_view result) {
@@ -119,7 +119,7 @@ std::string ok(std::string_view id, std::string_view result) {
 
 /// @param method a typed method. @param params its params. @param version set to initialize's version.
 /// @return true when the params deserialize as rmcp's typed request (otherwise it is a custom one).
-bool fits(Method method, const Wire& params, std::string& version) {
+bool fits(Method method, const Json& params, std::string& version) {
   switch (method) {
     case Method::initialize: {
       const auto* requested = field(params, "protocolVersion");
@@ -160,12 +160,12 @@ bool fits(Method method, const Wire& params, std::string& version) {
 }
 
 /// @param value an error object. @return true when it reads as rmcp's ErrorData.
-bool is_error_data(const Wire* value) {
+bool is_error_data(const Json* value) {
   if (!is_object(value)) {
     return false;
   }
   const auto* code = field(*value, "code");
-  return code != nullptr && code->is_int64() && is_string(field(*value, "message"));
+  return code != nullptr && as_int64(*code) && is_string(field(*value, "message"));
 }
 
 /// @param value a double. @return Rust's `{}` text for it, with a decimal point (serde's Unexpected::Float).
@@ -191,9 +191,12 @@ std::string debug_quote(std::string_view text) {
 }
 
 /// @param value a JSON value of the wrong type. @return serde's `Unexpected` description of it.
-std::string unexpected(const Wire& value) {
+std::string unexpected(const Json& value) {
   if (const auto* flag = value.get_if<bool>()) {
     return *flag ? "boolean `true`" : "boolean `false`";
+  }
+  if (const auto* natural = value.get_if<std::uint64_t>()) {
+    return "integer `" + std::to_string(*natural) + "`";
   }
   if (const auto* integer = value.get_if<std::int64_t>()) {
     return "integer `" + std::to_string(*integer) + "`";
@@ -209,7 +212,7 @@ std::string unexpected(const Wire& value) {
 
 /// @param args tool arguments. @param fields the tool's parameter struct, in declaration order.
 /// @return serde's error for them (first wrong type in argument order, then first missing field).
-std::optional<std::string> args_error(const Wire::object_t& args, std::span<const Field> fields) {
+std::optional<std::string> args_error(const Json::object_t& args, std::span<const Field> fields) {
   for (const auto& [key, value] : args) {
     const auto spec = std::ranges::find(fields, std::string_view{key}, &Field::name);
     if (spec == fields.end() || (spec->map ? (value.is_null() || value.is_object()) : value.is_string())) {
@@ -226,7 +229,7 @@ std::optional<std::string> args_error(const Wire::object_t& args, std::span<cons
 }
 
 /// @param args tool arguments (checked by args_error). @param key a string field. @return its value.
-std::string text_arg(const Wire::object_t& args, std::string_view key) {
+std::string text_arg(const Json::object_t& args, std::string_view key) {
   const auto it = args.find(key);
   return it != args.end() && it->second.is_string() ? it->second.get_string() : std::string{};
 }
@@ -282,7 +285,7 @@ std::string list_mcps(const App& app, std::string_view key_id) {
 }
 
 /// @param app app state. @param key_id API key. @param args tool arguments. @return list_mcp_tools result.
-Task<std::string> list_mcp_tools(App& app, const std::string& key_id, const Wire::object_t& args) {
+Task<std::string> list_mcp_tools(App& app, const std::string& key_id, const Json::object_t& args) {
   if (const auto error = args_error(args, kListFields)) {
     co_return tool_error("failed to deserialize parameters: " + *error);
   }
@@ -298,7 +301,7 @@ Task<std::string> list_mcp_tools(App& app, const std::string& key_id, const Wire
 }
 
 /// @param app app state. @param key_id API key. @param args tool arguments. @return execute_mcp_tool result.
-Task<std::string> execute_mcp_tool(App& app, const std::string& key_id, const Wire::object_t& args) {
+Task<std::string> execute_mcp_tool(App& app, const std::string& key_id, const Json::object_t& args) {
   if (const auto error = args_error(args, kExecuteFields)) {
     co_return tool_error("failed to deserialize parameters: " + *error);
   }
@@ -308,11 +311,7 @@ Task<std::string> execute_mcp_tool(App& app, const std::string& key_id, const Wi
   }
   std::optional<Json> arguments;
   if (const auto it = args.find("arguments"); it != args.end() && it->second.is_object()) {
-    auto converted = parse_json<Json>(dump(it->second));
-    if (!converted) {
-      co_return pool_error(converted.error());
-    }
-    arguments = std::move(*converted);
+    arguments = it->second;
   }
   auto result = co_await app.pool.call_tool(*server, text_arg(args, "tool_name"), std::move(arguments));
   if (!result) {
@@ -335,7 +334,7 @@ Task<std::string> call_tool(App& app, const std::string& key_id, const Message& 
     co_return error_response(message.id, kInvalidParams, "Tool does not support task-based invocation");
   }
   const auto* args = field(message.params, "arguments");
-  const auto object = is_object(args) ? args->get_object() : Wire::object_t{};
+  const auto object = is_object(args) ? args->get_object() : Json::object_t{};
   std::string result;
   switch (tool->second) {
     case Tool::list_mcps: result = list_mcps(app, key_id); break;
@@ -372,7 +371,7 @@ bool known_version(std::string_view version) { return std::ranges::find(kVersion
 
 Message parse_message(std::string_view text) {
   Message message;
-  Wire value;
+  Json value;
   if (const auto err = glz::read<StrictRead{}>(value, text)) {
     message.error = serde_error(err, text);
     return message;
@@ -383,7 +382,7 @@ Message parse_message(std::string_view text) {
     return message;
   }
   const auto* id = field(value, "id");
-  const bool has_id = id != nullptr && (id->is_int64() || id->is_string());
+  const bool has_id = id != nullptr && (as_int64(*id) || id->is_string());
   if (const auto* method = field(value, "method")) {
     if (!method->is_string()) {
       return message;

@@ -21,7 +21,7 @@ struct McpClient::Stdio : std::enable_shared_from_this<McpClient::Stdio> {
   static constexpr std::size_t kMaxPending = 1024;
 
   explicit Stdio(const asio::any_io_executor& executor)
-      : exec{executor}, to_child{executor}, from_child{executor}, writing{executor} {}
+      : exec{executor}, to_child{executor}, from_child{executor}, writing{executor}, ended{executor} {}
 
   /// @param exec engine executor. @param command path or name on PATH. @param args arguments.
   /// @param env extra env vars. @return a running child with its reader started, or the spawn error.
@@ -32,6 +32,9 @@ struct McpClient::Stdio : std::enable_shared_from_this<McpClient::Stdio> {
   Task<Result<Json>> request(std::int64_t id, std::string line, Clock::time_point deadline);
   /// @param line encoded message. @param deadline write deadline. @return ok once written.
   Task<Status> send(std::string line, Clock::time_point deadline);
+  /// Closes the child's stdin so it can exit by itself, then kills it. @param limit longest wait
+  /// for it to close stdout. @return after the transport is closed.
+  Task<void> shutdown(Clock::duration limit);
   /// Kills the child and fails every waiting request. @return nothing.
   void kill();
 
@@ -42,6 +45,7 @@ struct McpClient::Stdio : std::enable_shared_from_this<McpClient::Stdio> {
   AsyncMutex writing;  ///< one line at a time on stdin
   std::map<std::int64_t, std::shared_ptr<Waiter>> pending;
   std::string buffer;
+  asio::steady_timer ended;  ///< cancelled by kill(), for shutdown()
   bool closed = false;
 
  private:
@@ -61,6 +65,9 @@ struct McpClient::Http {
   Task<Result<std::optional<Json>>> post(std::string line, std::optional<std::int64_t> id, Clock::time_point deadline);
   /// @param limit longest wait. @return ok after DELETEing the session (or when there is none).
   Task<Status> remove_session(Clock::duration limit);
+  /// Answers a request the server sent on a reply stream. @param asked it. @param deadline limit.
+  /// @return after the answer is sent (failures are logged).
+  Task<void> answer(Json asked, Clock::time_point deadline);
 
   HttpClient& http;
   std::string url;
@@ -74,7 +81,9 @@ struct McpClient::Http {
  private:
   Task<Result<std::optional<Json>>> post_once(const std::string& line, std::optional<std::int64_t> id,
                                               Clock::time_point deadline, bool& expired);
-  [[nodiscard]] Headers request_headers(bool with_session) const;
+  [[nodiscard]] Headers request_headers() const;
+  /// @param line encoded message. @param deadline limit. @return the POST carrying it.
+  [[nodiscard]] HttpRequest post_request(std::string line, Clock::time_point deadline) const;
 };
 
 namespace mcp {

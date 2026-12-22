@@ -7,13 +7,26 @@
 
 #include <glaze/glaze.hpp>
 
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace sumeru {
 
-/// Any JSON value (Rust's serde_json::Value).
-using Json = glz::generic;
+/// Any JSON value (Rust's serde_json::Value). Integers stay exact up to 64 bits, signed or not:
+/// a double-only value would corrupt large ids passing through the gateway.
+using Json = glz::generic_u64;
+
+/// @param value a JSON value. @return it when it is an integer an int64 can hold.
+inline std::optional<std::int64_t> as_int64(const Json& value) {
+  if (const auto* positive = value.get_if<std::uint64_t>(); positive != nullptr && std::in_range<std::int64_t>(*positive)) {
+    return static_cast<std::int64_t>(*positive);
+  }
+  const auto* integer = value.get_if<std::int64_t>();
+  return integer == nullptr ? std::nullopt : std::optional{*integer};
+}
 
 /// Read options: unknown keys are ignored and trailing non-whitespace is an error (as serde_json).
 struct JsonRead : glz::opts {

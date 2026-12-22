@@ -66,12 +66,29 @@ for line in sys.stdin:
             reply(id, text(sorted(k for k in os.environ if k not in ("LC_CTYPE", "__CF_USER_TEXT_ENCODING"))))
         elif name == "pinged":
             reply(id, text(state["pinged"]))
+        elif name == "big":
+            reply(id, {"content": [], "structuredContent": {"i": -9007199254740993, "u": 18446744073709551615}})
         elif name == "exit":
             os._exit(0)
         else:
             reply(id, text(args))
     else:
         send({"jsonrpc": "2.0", "id": id, "error": {"code": -32601, "message": "Method not found"}})
+time.sleep(0.05)
+with open(log + ".eof", "w") as f:
+    f.write("clean exit")
+)PY";
+
+/// stdio server (python3 -c): answers initialize (and with an argument one tools/list), then never reads or exits.
+inline constexpr std::string_view kStubbornServer = R"PY(
+import json, sys, time
+m = json.loads(sys.stdin.readline())
+print(json.dumps({"jsonrpc": "2.0", "id": m["id"], "result": {"protocolVersion": "2025-06-18", "capabilities": {}, "serverInfo": {"name": "s", "version": "0"}}}), flush=True)
+if len(sys.argv) > 1:
+    sys.stdin.readline()
+    m = json.loads(sys.stdin.readline())
+    print(json.dumps({"jsonrpc": "2.0", "id": m["id"], "result": {"tools": []}}), flush=True)
+time.sleep(60)
 )PY";
 
 /// A scratch directory holding the stdio server script and its spawn log; removed on destruction.
@@ -128,6 +145,7 @@ struct FakeHttpMcp {
   std::string current{};         ///< the live session id
   int sessions = 0;
   int deletes = 0;
+  int pongs = 0;  ///< answers to the ping each SSE reply starts with
   std::vector<std::string> methods{};
 
   /// @param id request id. @param result result. @return the JSON-RPC response text.
@@ -157,7 +175,8 @@ struct FakeHttpMcp {
       co_return;
     }
     co_await write_raw(socket, "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n" + extra + "\r\n");
-    co_await write_raw(socket, ": keep-alive\n\nevent: message\ndata: {\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\"}\n\n");
+    co_await write_raw(socket, ": keep-alive\n\nevent: message\ndata: {\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\"}\n\n"
+                               "data: {\"jsonrpc\":\"2.0\",\"id\":\"srv-1\",\"method\":\"ping\"}\n\n");
     const auto half = body.size() / 2;
     co_await write_raw(socket, "id: 1\ndata: " + body.substr(0, half));
     co_await write_raw(socket, body.substr(half) + "\n\n");
@@ -172,6 +191,11 @@ struct FakeHttpMcp {
     }
     const auto message = parse_json<Json>(request.body()).value_or(Json{});
     const auto method = str(message, "method");
+    if (method.empty()) {
+      pongs += str(message, "id") == "srv-1" ? 1 : 0;
+      co_await respond(socket, 202, "");
+      co_return;
+    }
     methods.push_back(method);
     const auto* object = message.get_if<Json::object_t>();
     const auto id_at = object == nullptr ? Json::object_t::const_iterator{} : object->find("id");

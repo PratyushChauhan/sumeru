@@ -51,6 +51,9 @@ std::filesystem::path config_dir_or_exit(std::string_view who) {
   std::_Exit(code);
 }
 
+/// DNS lookups block a thread each; with Asio's default of one, a slow lookup stalls every upstream.
+constexpr std::string_view kIoConfig = "resolver.threads=8";
+
 /// @param args arguments after `sumeru` (`--key <name|id>` picks the API key; default: Default).
 /// @param backend secret store. @return exit code after the MCP stdio session ends.
 int run_mcp_stdio(std::span<const std::string> args, SecretBackend backend) {
@@ -59,7 +62,7 @@ int run_mcp_stdio(std::span<const std::string> args, SecretBackend backend) {
     key_arg = *std::next(it);
   }
   const auto dir = config_dir_or_exit("mcp-stdio");
-  asio::io_context ctx;
+  asio::io_context ctx{asio::config_from_string{std::string{kIoConfig}}};
   auto app = App::create(ctx, dir, backend);
   if (!app) {
     log_error("mcp-stdio", app.error());
@@ -83,7 +86,7 @@ int run_mcp_stdio(std::span<const std::string> args, SecretBackend backend) {
 /// @param backend secret store. @return never: runs `sumeru engine` until stdin closes.
 [[noreturn]] void run_engine(SecretBackend backend) {
   const auto dir = config_dir_or_exit("engine");
-  asio::io_context ctx;
+  asio::io_context ctx{asio::config_from_string{std::string{kIoConfig}}};
   auto app = App::create(ctx, dir, backend);
   if (!app) {
     log_error("engine", app.error());

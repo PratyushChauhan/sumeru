@@ -133,18 +133,21 @@ void McpClient::Stdio::deliver(std::string_view line) {
 }
 
 Task<Status> McpClient::Stdio::send(std::string line, Clock::time_point deadline) {
-  if (closed) {
-    co_return fail("Transport closed");
-  }
   const auto guard = co_await writing.lock(deadline - Clock::now());
   if (!guard) {
     co_return fail("request timed out");
+  }
+  if (!to_child.is_open()) {  // killed, or shutting down
+    co_return fail("Transport closed");
   }
   line.push_back('\n');
   const auto [ec, size] =
       co_await asio::async_write(to_child, asio::buffer(line), asio::cancel_after(deadline - Clock::now(), use));
   if (ec) {
-    co_return fail(closed ? std::string{"Transport closed"} : "can't write to the upstream: " + ec.message());
+    // cppcheck-suppress knownConditionTrueFalse -- kill() may set it while the write is awaited
+    auto why = closed ? std::string{"Transport closed"} : "can't write to the upstream: " + ec.message();
+    kill();  // part of the line may be written: another message after it would be garbled
+    co_return fail(std::move(why));
   }
   co_return Status{};
 }
@@ -174,8 +177,19 @@ Task<Result<Json>> McpClient::Stdio::request(std::int64_t id, std::string line, 
   co_return fail(closed ? "Transport closed" : "request timed out");
 }
 
+Task<void> McpClient::Stdio::shutdown(Clock::duration limit) {
+  if (!closed) {
+    boost::system::error_code ec;
+    std::ignore = to_child.close(ec);  // the child reads EOF; nothing to do if it is closed already
+    ended.expires_after(limit);
+    std::ignore = co_await ended.async_wait(use);  // cancelled when stdout closes, else times out
+  }
+  kill();
+}
+
 void McpClient::Stdio::kill() {
   closed = true;
+  ended.cancel();
   boost::system::error_code ec;
   if (child && child->running(ec)) {
     child->terminate(ec);

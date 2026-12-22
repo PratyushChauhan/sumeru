@@ -43,11 +43,11 @@ Task<Result<std::string>> read_body(HttpStream& stream, McpClient::Clock::time_p
   co_return fail("body too large");
 }
 
-/// Reads SSE events until the reply to `id` arrives. Server requests and notifications on the
-/// stream are skipped (rmcp would answer requests; Sumeru's upstreams don't send them here).
-/// @param stream open text/event-stream response. @param id request id. @param deadline reply
+/// Reads SSE events until the reply to `id` arrives, answering server requests (e.g. ping) on the
+/// way and skipping notifications. @param client the transport. @param stream open text/event-stream response. @param id request id. @param deadline reply
 /// deadline. @return the reply, or "unexpected end of stream".
-Task<Result<std::optional<Json>>> read_sse(HttpStream& stream, std::int64_t id, McpClient::Clock::time_point deadline) {
+Task<Result<std::optional<Json>>> read_sse(McpClient::Http& client, HttpStream& stream, std::int64_t id,
+                                          McpClient::Clock::time_point deadline) {
   SseParser parser{kMcpMaxMessage};
   for (std::size_t reads = 0; reads <= kMcpMaxMessage; ++reads) {
     if (McpClient::Clock::now() > deadline) {
@@ -70,6 +70,9 @@ Task<Result<std::optional<Json>>> read_sse(HttpStream& stream, std::int64_t id, 
       if (message && mcp::is_reply(*message) && mcp::message_id(*message) == id) {
         co_return std::optional<Json>{std::move(*message)};
       }
+      if (message && message->contains("method") && message->contains("id")) {
+        co_await client.answer(std::move(*message), deadline);
+      }
     }
   }
   co_return fail("unexpected end of stream");
@@ -90,7 +93,7 @@ Result<std::optional<Json>> failure(unsigned status, const std::optional<std::st
 
 }  // namespace
 
-Headers McpClient::Http::request_headers(bool with_session) const {
+Headers McpClient::Http::request_headers() const {
   Headers out{{"Accept", "text/event-stream, application/json"}, {"Content-Type", "application/json"}};
   if (bearer) {
     out.emplace_back("Authorization", "Bearer " + *bearer);
@@ -99,19 +102,32 @@ Headers McpClient::Http::request_headers(bool with_session) const {
   if (protocol) {
     out.emplace_back("mcp-protocol-version", *protocol);
   }
-  if (with_session && session) {
+  if (session) {
     out.emplace_back("Mcp-Session-Id", *session);
   }
   return out;
 }
 
+HttpRequest McpClient::Http::post_request(std::string line, Clock::time_point deadline) const {
+  return {.method = boost::beast::http::verb::post, .url = url, .headers = request_headers(), .body = std::move(line),
+          .connect_timeout = remaining(deadline, kConnectTimeout), .timeout = remaining(deadline, kReadTimeout),
+          .max_body = kMcpMaxMessage};
+}
+
+// cppcheck-suppress passedByValue -- a coroutine must own its arguments across suspensions
+Task<void> McpClient::Http::answer(Json asked, Clock::time_point deadline) {
+  auto line = mcp::answer_server_request(asked);
+  if (!line) {
+    log_error("can't answer an upstream request", line.error());
+    co_return;
+  }
+  log_err("can't answer an upstream request", co_await http.fetch(post_request(std::move(*line), deadline)));
+}
+
 Task<Result<std::optional<Json>>> McpClient::Http::post_once(const std::string& line, std::optional<std::int64_t> id,
                                                              Clock::time_point deadline, bool& expired) {
   const bool had_session = session.has_value();
-  auto stream = co_await http.open({.method = boost::beast::http::verb::post, .url = url,
-                                    .headers = request_headers(true), .body = line,
-                                    .connect_timeout = remaining(deadline, kConnectTimeout),
-                                    .timeout = remaining(deadline, kReadTimeout), .max_body = kMcpMaxMessage});
+  auto stream = co_await http.open(post_request(line, deadline));
   if (!stream) {
     co_return fail(stream.error());
   }
@@ -132,7 +148,7 @@ Task<Result<std::optional<Json>>> McpClient::Http::post_once(const std::string& 
   const auto type = head.header("content-type");
   const bool ok = head.status >= 200 && head.status < 300;
   if (ok && id && is_type(type, "text/event-stream")) {
-    co_return co_await read_sse(*stream, *id, deadline);
+    co_return co_await read_sse(*this, *stream, *id, deadline);
   }
   if (ok && !id) {
     co_return std::nullopt;  // a notification: whatever the server sent back is not needed
@@ -187,7 +203,7 @@ Task<Status> McpClient::Http::remove_session(Clock::duration limit) {
   }
   const auto wait = std::chrono::duration_cast<milliseconds>(limit);
   const auto res = co_await http.fetch({.method = boost::beast::http::verb::delete_, .url = url,
-                                        .headers = request_headers(true), .connect_timeout = wait, .timeout = wait,
+                                        .headers = request_headers(), .connect_timeout = wait, .timeout = wait,
                                         .max_body = std::size_t{64} << 10U});
   if (!res) {
     co_return fail(res.error());

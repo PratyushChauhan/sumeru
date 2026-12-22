@@ -102,6 +102,25 @@ TEST_CASE("fetch times out on a silent server, and reports refused connections")
   CHECK(refused.error().starts_with("can't connect to 127.0.0.1:"));
 }
 
+TEST_CASE("fetch tries every address of a host") {
+  for (const char* address : {"127.0.0.1", "::1"}) {  // localhost resolves to both; only one listens
+    CAPTURE(address);
+    asio::io_context ctx;
+    tcp::acceptor acceptor{ctx};
+    boost::system::error_code ec;
+    const tcp::endpoint endpoint{asio::ip::make_address(address, ec), 0};
+    if (acceptor.open(endpoint.protocol(), ec) || acceptor.bind(endpoint, ec) || acceptor.listen(1, ec)) {
+      continue;  // no IPv6 loopback here (some containers)
+    }
+    auto handle = [](tcp::socket& socket, const Request&) -> Task<void> { co_await test::respond(socket, 200, "ok"); };
+    asio::co_spawn(ctx, test::serve(acceptor, handle, 1), asio::detached);
+    HttpClient client{ctx.get_executor()};
+    const auto url = "http://localhost:" + std::to_string(acceptor.local_endpoint(ec).port()) + "/";
+    const auto res = test::run(ctx, client.fetch({.url = url, .timeout = 5s}));
+    CHECK(res.value_or(HttpResponse{}).body == "ok");
+  }
+}
+
 TEST_CASE("fetch rejects bad URLs and header injection") {
   asio::io_context ctx;
   HttpClient client{ctx.get_executor()};

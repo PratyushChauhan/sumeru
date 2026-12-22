@@ -17,9 +17,6 @@ class App;
 
 namespace mcp {
 
-/// Incoming JSON with exact integers (request ids, tool arguments).
-using Wire = glz::generic_i64;
-
 /// What a line or POST body holds (rmcp's untagged `JsonRpcMessage`).
 enum class Kind {
   invalid_json,     ///< not JSON at all
@@ -48,7 +45,7 @@ struct Message {
   std::string id;      ///< request id as JSON text
   std::string method;  ///< method name (requests and notifications)
   Method known = Method::other;  ///< typed method; `other` also when its params don't fit
-  Wire params;                   ///< null when absent
+  Json params;                   ///< null when absent
   std::string version;           ///< initialize's params.protocolVersion
 };
 

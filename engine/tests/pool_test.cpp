@@ -148,5 +148,19 @@ TEST_CASE("invalidate and clear close cached clients") {
   CHECK(fake.deletes == 2);
 }
 
+TEST_CASE("clear closes servers that won't exit all at once") {
+  Harness h;
+  for (const char* id : {"a", "b", "c"}) {
+    const auto stuck = server(id, id, StdioTransport{"python3", {"-c", std::string{test::kStubbornServer}, "list"}, {}});
+    CHECK(count(test::run(h.ctx, h.pool.list_tools(stuck))) == 0);
+  }
+  const auto started = std::chrono::steady_clock::now();
+  std::ignore = test::run(h.ctx, [&]() -> Task<Result<bool>> {
+    co_await h.pool.clear();
+    co_return true;
+  }());
+  CHECK(std::chrono::steady_clock::now() - started < 4s);  // 2 s each, one after another, would be 6 s
+}
+
 }  // namespace
 }  // namespace sumeru

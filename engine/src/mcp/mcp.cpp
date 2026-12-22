@@ -4,7 +4,6 @@
 
 #include <algorithm>
 #include <cctype>
-#include <cmath>
 
 namespace sumeru {
 
@@ -24,7 +23,7 @@ Result<std::string> encode(std::optional<std::int64_t> id, std::string_view meth
   Json message = Json::object_t{};
   message["jsonrpc"] = "2.0";
   if (id) {
-    message["id"] = static_cast<double>(*id);
+    message["id"] = *id;
   }
   message["method"] = method;
   if (!params.holds<std::nullptr_t>()) {
@@ -35,11 +34,7 @@ Result<std::string> encode(std::optional<std::int64_t> id, std::string_view meth
 
 std::optional<std::int64_t> message_id(const Json& message) {
   const Json* id = member(message, "id");
-  const double* number = id == nullptr ? nullptr : id->get_if<double>();
-  if (number == nullptr || std::trunc(*number) != *number || std::fabs(*number) > 9.0e15) {
-    return std::nullopt;
-  }
-  return static_cast<std::int64_t>(*number);
+  return id == nullptr ? std::nullopt : as_int64(*id);
 }
 
 bool is_reply(const Json& message) {
@@ -48,11 +43,12 @@ bool is_reply(const Json& message) {
 
 Result<Json> unwrap(const Json& reply) {
   if (const Json* error = member(reply, "error")) {
-    const Json* code = member(*error, "code");
+    const Json* code_field = member(*error, "code");
+    const auto code = code_field == nullptr ? std::nullopt : as_int64(*code_field);
     const Json* text = member(*error, "message");
     const Json* data = member(*error, "data");
     std::string out = "Mcp error: ";
-    out += code != nullptr && code->holds<double>() ? std::to_string(static_cast<std::int64_t>(code->get<double>())) : "?";
+    out += code ? std::to_string(*code) : "?";
     out += ": ";
     out += text != nullptr && text->holds<std::string>() ? text->get<std::string>() : std::string{};
     if (data != nullptr) {
@@ -77,7 +73,7 @@ Result<std::string> answer_server_request(const Json& request) {
   } else if (name == "roots/list") {
     reply["result"] = Json{{"roots", Json::array_t{}}};
   } else {
-    reply["error"] = Json{{"code", -32601.0}, {"message", name}};
+    reply["error"] = Json{{"code", -32601}, {"message", name}};
   }
   return to_json(reply);
 }
@@ -121,7 +117,7 @@ bool McpClient::closed() const {
 
 Task<Status> McpClient::close(Clock::duration limit) {
   if (auto* stdio = std::get_if<std::shared_ptr<Stdio>>(&transport_)) {
-    (*stdio)->kill();
+    co_await (*stdio)->shutdown(limit);
     co_return Status{};
   }
   co_return co_await std::get<std::unique_ptr<Http>>(transport_)->remove_session(limit);

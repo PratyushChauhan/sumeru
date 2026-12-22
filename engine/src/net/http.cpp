@@ -19,6 +19,7 @@
 #include <cctype>
 #include <tuple>
 #include <variant>
+#include <vector>
 
 namespace sumeru {
 
@@ -104,14 +105,22 @@ Task<Result<PlainStream>> dial(asio::any_io_executor exec, const Target& target,
   if (rec) {
     co_return fail("can't resolve " + target.host + ": " + rec.message());
   }
-  PlainStream stream{exec};
-  stream.expires_at(deadline);
-  const auto connected = co_await stream.async_connect(endpoints, use);
-  if (const auto& cec = std::get<0>(connected)) {
-    co_return fail(cec == beast::error::timeout ? std::string{"connect timed out"}
-                                                : "can't connect to " + target.authority + ": " + cec.message());
+  // IPv4 first, and each address gets an equal share of the time left, so a network with broken
+  // IPv6 (or one dead address) can't use up the whole deadline.
+  std::vector<asio::ip::tcp::endpoint> addresses(endpoints.begin(), endpoints.end());
+  std::ranges::stable_partition(addresses, [](const auto& endpoint) { return endpoint.address().is_v4(); });
+  ErrorCode failed = asio::error::host_not_found;
+  for (std::size_t i = 0; i < addresses.size(); ++i) {
+    PlainStream stream{exec};
+    const auto now = Clock::now();
+    stream.expires_at(now + (deadline - now) / static_cast<Clock::rep>(addresses.size() - i));
+    std::tie(failed) = co_await stream.async_connect(addresses[i], use);
+    if (!failed) {
+      co_return stream;
+    }
   }
-  co_return stream;
+  co_return fail(failed == beast::error::timeout ? std::string{"connect timed out"}
+                                                 : "can't connect to " + target.authority + ": " + failed.message());
 }
 
 /// @param tcp connected stream. @param ctx TLS context. @param target its host. @param deadline

@@ -40,6 +40,14 @@ Task<void> close_cached(Cached cached) {
   log_err("can't close an upstream", co_await cached.client->close(kCloseTimeout));
 }
 
+/// @param held a slot. @return after closing its client, once nobody is connecting through it.
+Task<void> empty_slot(std::shared_ptr<Slot> held) {
+  const auto guard = co_await held->mutex.lock(AsyncMutex::Clock::duration::max());
+  if (auto old = std::exchange(held->cached, std::nullopt)) {
+    co_await close_cached(std::move(*old));
+  }
+}
+
 /// @param cached the slot's client. @param fingerprint wanted transport. @return true when it is reusable.
 bool reusable(const std::optional<Cached>& cached, const std::string& fingerprint) {
   return cached && cached->fingerprint == fingerprint && !cached->client->closed();
@@ -166,19 +174,23 @@ Task<void> Pool::invalidate(std::string id) {
   }
   const auto held = found->second;
   impl_->slots.erase(found);
-  const auto guard = co_await held->mutex.lock(AsyncMutex::Clock::duration::max());
-  if (auto old = std::exchange(held->cached, std::nullopt)) {
-    co_await close_cached(std::move(*old));
-  }
+  co_await empty_slot(held);
 }
 
 Task<void> Pool::clear() {
-  auto slots = std::exchange(impl_->slots, {});
-  for (auto& [id, held] : slots) {
-    const auto guard = co_await held->mutex.lock(AsyncMutex::Clock::duration::max());
-    if (auto old = std::exchange(held->cached, std::nullopt)) {
-      co_await close_cached(std::move(*old));
-    }
+  const auto slots = std::exchange(impl_->slots, {});
+  // All at once: each server may take kCloseTimeout to exit. The last one to finish ends the wait.
+  auto left = std::make_shared<std::size_t>(slots.size());
+  auto done = std::make_shared<asio::steady_timer>(impl_->services.exec, asio::steady_timer::time_point::max());
+  for (const auto& [id, held] : slots) {
+    asio::co_spawn(impl_->services.exec, empty_slot(held), [left, done](const std::exception_ptr&) {
+      if (--*left == 0) {
+        done->cancel();
+      }
+    });
+  }
+  if (*left > 0) {
+    std::ignore = co_await done->async_wait(use);
   }
 }
 
