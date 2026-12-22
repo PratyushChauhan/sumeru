@@ -208,7 +208,7 @@ Status Secrets::reload_soon(asio::thread_pool& writer) {
   const auto done = std::make_shared<std::promise<Status>>();
   auto reloaded = done->get_future();
   asio::post(writer, [this, done] { done->set_value(reload()); });
-  return reloaded.wait_for(kPromptAfter) == std::future_status::ready ? reloaded.get() : Status{};
+  return reloaded.wait_for(kPromptAfter + std::chrono::milliseconds{100}) == std::future_status::ready ? reloaded.get() : Status{};
 }
 
 MaybeSecret Secrets::vault_get(const std::string& user) {

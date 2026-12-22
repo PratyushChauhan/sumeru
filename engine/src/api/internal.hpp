@@ -124,6 +124,8 @@ Value list_keys(const App& app);
 Task<Result<Value>> upsert_key(App& app, const std::string& params);
 Task<Result<Value>> remove_key(App& app, const std::string& params);
 Task<Result<Value>> set_key_access(App& app, const std::string& params);
+/// Lets agents with a key manage Sumeru, or not. Never reachable from `manage_sumeru`.
+Task<Result<Value>> set_key_manage(App& app, const std::string& params);
 Task<Result<Value>> rotate_key(App& app, const std::string& params);
 Task<Result<Value>> test_server(App& app, const std::string& params);
 Task<Result<Value>> test_draft(App& app, const std::string& params);

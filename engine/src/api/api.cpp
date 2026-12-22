@@ -18,18 +18,18 @@ namespace {
 
 enum class Method {
   get_status, list_servers, upsert_server, set_server_enabled, remove_server, start_funnel, stop_funnel,
-  list_keys, upsert_key, remove_key, set_key_access, rotate_key, test_server, test_draft, probe_mcp_auth,
+  list_keys, upsert_key, remove_key, set_key_access, set_key_manage, rotate_key, test_server, test_draft, probe_mcp_auth,
   start_mcp_oauth, sign_in_mcp, set_callback_url, open_url, mcp_stdio_command,
 };
 
 /// @param name command name. @return its Method, if known (the one place a name is matched).
 std::optional<Method> parse_method(std::string_view name) {
   using enum Method;
-  static constexpr std::array<std::pair<std::string_view, Method>, 20> kNames{{
+  static constexpr std::array<std::pair<std::string_view, Method>, 21> kNames{{
       {"get_status", get_status}, {"list_servers", list_servers}, {"upsert_server", upsert_server},
       {"set_server_enabled", set_server_enabled}, {"remove_server", remove_server}, {"start_funnel", start_funnel},
       {"stop_funnel", stop_funnel}, {"list_keys", list_keys}, {"upsert_key", upsert_key}, {"remove_key", remove_key},
-      {"set_key_access", set_key_access}, {"rotate_key", rotate_key}, {"test_server", test_server},
+      {"set_key_access", set_key_access}, {"set_key_manage", set_key_manage}, {"rotate_key", rotate_key}, {"test_server", test_server},
       {"test_draft", test_draft}, {"probe_mcp_auth", probe_mcp_auth}, {"start_mcp_oauth", start_mcp_oauth},
       {"sign_in_mcp", sign_in_mcp}, {"set_callback_url", set_callback_url}, {"open_url", open_url},
       {"mcp_stdio_command", mcp_stdio_command},
@@ -58,6 +58,7 @@ Task<Result<Value>> run(App& app, Method method, const std::string& params, Sign
     case Method::upsert_key: co_return co_await api::upsert_key(app, params);
     case Method::remove_key: co_return co_await api::remove_key(app, params);
     case Method::set_key_access: co_return co_await api::set_key_access(app, params);
+    case Method::set_key_manage: co_return co_await api::set_key_manage(app, params);
     case Method::rotate_key: co_return co_await api::rotate_key(app, params);
     case Method::test_server: co_return co_await api::test_server(app, params);
     case Method::test_draft: co_return co_await api::test_draft(app, params);

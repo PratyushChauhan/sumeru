@@ -51,26 +51,26 @@ std::shared_ptr<AgentSignIn> current(const App& app, std::string_view id) {
   return app.agent_sign_in && app.agent_sign_in->id == id ? app.agent_sign_in : nullptr;
 }
 
-/// @param url an absolute URL. @return its `state` query parameter, if any.
-std::optional<std::string> state_of(std::string_view url) {
+/// @param url an absolute URL. @param key a query parameter. @return its value, if any.
+std::optional<std::string> param_of(std::string_view url, std::string_view key) {
   const auto parsed = boost::urls::parse_uri(url);
   if (!parsed) {
     return std::nullopt;
   }
   const auto params = parsed->params();
-  const auto it = params.find("state");
+  const auto it = params.find(key);
   return it == params.end() ? std::nullopt : std::optional<std::string>{(*it).value};
 }
 
 /// @param app app state. @param flow a waiting sign-in. @param address where the user's browser ended.
 /// @return ok once the callback listener has it; an error when it belongs to another link.
 Task<Status> deliver(App& app, std::shared_ptr<AgentSignIn> flow, std::string address) {
-  const auto state = state_of(address);
+  const auto state = param_of(address, "state");
   const auto query = std::min(address.find('?'), address.size());
   const auto page = std::string_view{address}.substr(0, query);
-  if ((page != kRedirectUri && page != app.config.callback_url) || !state || state != state_of(flow->url)) {
-    co_return fail("callback_url must be the full address the browser ended on after the latest link (" +
-                   std::string{kRedirectUri} + "?...)");
+  const auto expected = param_of(flow->url, "redirect_uri").value_or("");
+  if (page != expected || !state || state != param_of(flow->url, "state")) {
+    co_return fail("callback_url must be the full address the browser ended on after the latest link (" + expected + "?...)");
   }
   const auto sent = co_await app.http.fetch(HttpRequest{.url = std::string{kRedirectUri} + address.substr(query)});
   co_return sent ? Status{} : fail(sent.error());
@@ -126,7 +126,9 @@ Task<Result<Value>> link_of(App& app, std::shared_ptr<AgentSignIn> flow) {
     co_return fail(redact(ended->error()));
   }
   if (flow->url.empty()) {
-    cancel_agent_sign_in(app);
+    if (app.agent_sign_in == flow) {
+      cancel_agent_sign_in(app);
+    }
     co_return fail("another sign-in is open in Sumeru; finish it, then try again");
   }
   co_return Value{{"message", kHowTo}, {"status", "pending"}, {"url", flow->url}};

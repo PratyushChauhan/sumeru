@@ -23,9 +23,9 @@ Off by default. Edit a key and turn on **Can manage Sumeru** (or run `sumeru key
 - list, add, edit, enable, disable, test and remove MCPs
 - list, add, edit and delete keys, and change which MCPs they reach
 
-It can never see key tokens, or change which keys may manage Sumeru; only you can, in the app or CLI.
+The tool itself never returns key tokens or changes which keys may manage Sumeru; you do that in the app or CLI.
 
-Only allow agents you trust with this computer: a command (stdio) MCP runs a program on it, so an agent that can add one can run anything you can. A secret you give an agent to save passes through its chat.
+That is not a sandbox. Only allow agents you trust with this computer: a command (stdio) MCP runs a program on it, so an agent that can add one can run anything you can, including the CLI. A secret you give an agent to save passes through its chat.
 
 ## Stdio
 

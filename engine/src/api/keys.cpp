@@ -18,6 +18,10 @@ struct KeyAccess {
   std::string mcpId;
   bool allow = false;
 };
+struct KeyManage {
+  std::string id;
+  bool manage = false;
+};
 
 }  // namespace sumeru::api_wire
 
@@ -98,6 +102,22 @@ Task<Result<Value>> set_key_access(App& app, const std::string& params) {
       return fail("unknown key");
     }
     key->set_access(a->mcpId, a->allow);
+    return {};
+  });
+  co_return done ? Result<Value>{Value(nullptr)} : fail(done.error());
+}
+
+Task<Result<Value>> set_key_manage(App& app, const std::string& params) {
+  const auto a = params_as<api_wire::KeyManage>(params, "KeyManage", {"id", "manage"});
+  if (!a) {
+    co_return fail(a.error());
+  }
+  const auto done = co_await edit_config(app, [&a](AppConfig& cfg) -> Status {
+    const auto key = std::ranges::find(cfg.keys, a->id, &ApiKey::id);
+    if (key == cfg.keys.end()) {
+      return fail("unknown key");
+    }
+    key->manage = a->manage;
     return {};
   });
   co_return done ? Result<Value>{Value(nullptr)} : fail(done.error());

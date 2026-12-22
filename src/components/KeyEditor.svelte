@@ -4,6 +4,7 @@
   Outputs: create/update an API key and which MCPs it can reach.
 -->
 <script>
+  import { untrack } from "svelte";
   import * as api from "$lib/api.js";
   import { keyAllows, scopeIds } from "$lib/keys.js";
   import { serverGroups } from "$lib/marketplace.js";
@@ -31,7 +32,8 @@
     if (!open) return;
     name = key?.name ?? "";
     mode = key?.mode ?? "exclude";
-    allowed = servers.filter((s) => !key || keyAllows(key, s.id)).map((s) => s.id);
+    // Untracked: a refresh behind the dialog must not undo edits.
+    allowed = untrack(() => servers).filter((s) => !key || keyAllows(key, s.id)).map((s) => s.id);
     manage = key?.manage ?? false;
     msg = "";
   });

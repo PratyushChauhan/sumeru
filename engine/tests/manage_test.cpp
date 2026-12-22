@@ -63,7 +63,7 @@ TEST_CASE("an agent manages servers and keys, without tokens or more rights") {
     const auto grant = R"({"id":")" + key + R"(","name":"work","mode":"include","mcpIds":[],"manage":)" + on + "}";
     CHECK(string_of(field(manage(e, app, "upsert_key", grant), "error")) == "only the user can change which keys manage Sumeru");
   }
-  for (const auto* action : {"rotate_key", "set_callback_url", "start_mcp_oauth", "open_url", "stop_funnel", "nope"}) {
+  for (const auto* action : {"rotate_key", "set_key_manage", "set_callback_url", "start_mcp_oauth", "open_url", "stop_funnel", "nope"}) {
     CHECK_MESSAGE(string_of(field(manage(e, app, action), "error")) == "unknown action", action);
   }
   // Editing a key keeps the user's choice.
@@ -82,6 +82,10 @@ TEST_CASE("mcp-stdio manages through the running engine and sees changes at once
   auto lock = lock_store(e.dir, std::chrono::milliseconds{0});
   REQUIRE(lock.has_value());
   REQUIRE(e.serve_socket(std::move(*lock)));
+  CHECK(manage(e, stdio, "upsert_server", kServer).contains("result"));
+  const auto id = stdio.config.servers.at(0).id;
+  CHECK(manage(e, stdio, "remove_server", R"({"id":")" + id + "\"}").contains("result"));
+  CHECK(e.run([](const App& app) -> Task<std::size_t> { co_return app.config.servers.size(); }(stdio)) == 0);
   CHECK(manage(e, stdio, "upsert_server", kServer).contains("result"));
   CHECK(write_value(field(rpc(e, stdio, "tools/call", R"({"name":"list_mcps","arguments":{}})"), "structuredContent")).contains("Files"));
 }

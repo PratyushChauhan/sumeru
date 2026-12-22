@@ -69,7 +69,7 @@ Task<Result<Client>> resolve_client(Services& services, const std::string& url, 
     auto id = client_id ? std::move(*client_id) : saved_id->value_or("");
     auto secret = oauth::secret_for_client_id(id, std::move(client_secret), client_id ? *saved_id : std::optional<std::string>{id},
                                               std::move(*saved_secret));
-    auto callback = client_id ? MaybeSecret{std::nullopt}
+    auto callback = client_id ? MaybeSecret{std::string{kRedirectUri}}
                               : co_await vault(services, [&mcp_id](Secrets& s) { return s.oauth_client_callback(mcp_id); });
     if (!callback) {
       co_return fail(callback.error());
@@ -109,7 +109,7 @@ Task<std::optional<Client>> remote_client(Services& services, const AuthorizeReq
   }
   const auto covers = co_await vault(services, [&request](Secrets& s) { return s.oauth_client_callback(request.mcp_id); });
   const auto secret = co_await vault(services, [&request](Secrets& s) { return s.oauth_client_secret(request.mcp_id); });
-  if (!covers || !secret || *covers == request.callback || (!*covers && *secret)) {
+  if (!covers || !secret || *covers == request.callback || *covers == kRedirectUri || (!*covers && *secret)) {
     co_return std::nullopt;
   }
   auto client = co_await oauth::register_client(services, *meta.registration_endpoint, request.callback);
@@ -169,6 +169,12 @@ Task<bool> renewed_elsewhere(Services& services, const std::string& mcp_id, cons
     return reread ? s.oauth_refresh(mcp_id) : fail(reread.error());
   });
   co_return now && *now && **now != used;
+}
+
+/// @param error why a refresh failed. @param refused whether the provider refused it: only then does the
+/// user have to sign in again; anything else may work next time. @return the error for the user.
+std::unexpected<std::string> not_renewed(const std::string& error, bool refused = false) {
+  return fail(std::string{refused ? kExpired : "couldn't renew the sign-in"} + " (" + error + ")");
 }
 
 /// The PKCE secrets and URL of one browser round trip.
@@ -312,26 +318,26 @@ Task<Result<bool>> refresh(Services& services, std::string url, std::string mcp_
     client_id = co_await vault(services, [&mcp_id](Secrets& s) { return s.oauth_client_id(mcp_id); });
   }
   if (!token || !client_id) {
-    co_return fail(token ? client_id.error() : token.error());
+    co_return not_renewed(token ? client_id.error() : token.error());
   }
   if (!*token || !*client_id) {
     co_return false;
   }
   const auto found = co_await oauth::discover(services, url);
   if (!found || !*found) {
-    co_return fail(found ? std::string{"this MCP no longer advertises OAuth"} : found.error());
+    co_return found ? not_renewed("this MCP no longer advertises OAuth", true) : not_renewed(found.error());
   }
   oauth::Form form{{"grant_type", "refresh_token"}, {"refresh_token", **token}, {"client_id", **client_id}, {"resource", url}};
   const auto secret = co_await vault(services, [&mcp_id](Secrets& s) { return s.oauth_client_secret(mcp_id); });
   if (!secret) {
-    co_return fail(secret.error());
+    co_return not_renewed(secret.error());
   }
   if (*secret) {
     form.emplace_back("client_secret", **secret);
   }
   const auto tokens = co_await oauth::token_request(services, (*found)->meta.token_endpoint, std::move(form));
   if (!tokens) {
-    co_return co_await renewed_elsewhere(services, mcp_id, **token) ? Result<bool>{true} : fail(tokens.error());
+    co_return co_await renewed_elsewhere(services, mcp_id, **token) ? Result<bool>{true} : not_renewed(tokens.error(), !tokens.error().starts_with(oauth::kUnavailable));
   }
   // Use them now and save alongside: a keychain prompt must not hold up the connection.
   services.secrets.hold_tokens(mcp_id, tokens->access_token, tokens->refresh_token);

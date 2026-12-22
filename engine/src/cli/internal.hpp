@@ -262,8 +262,7 @@ Result<Output> key_manage(Call& call, std::string_view query, std::string_view o
   if (!key) {
     return fail(key.error());
   }
-  const auto done = call("upsert_key", Value{{"id", field(*key, "id")}, {"manage", on == "on"}, {"mcpIds", field(*key, "mcp_ids")},
-                                             {"mode", field(*key, "mode")}, {"name", field(*key, "name")}});
+  const auto done = call("set_key_manage", Value{{"id", field(*key, "id")}, {"manage", on == "on"}});
   if (!done) {
     return fail(done.error());
   }

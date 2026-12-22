@@ -2,7 +2,7 @@
 
 For HTTP MCPs that advertise OAuth (RFC 9728 / 8414), Sumeru shows **Sign in** and opens the provider login page in your browser. Tokens are stored in the keychain.
 
-When an access token expires, the upstream answers 401 and Sumeru trades the saved refresh token for a new one, then reconnects once — no browser. If another Sumeru process (e.g. `mcp-stdio`) renewed it first, Sumeru picks up that one. If the provider rejects the refresh (revoked or expired), the call fails with `<name> session expired; sign in again`; click **Sign in** again, or ask your agent to.
+When an access token expires, the upstream answers 401 and Sumeru trades the saved refresh token for a new one, then reconnects once — no browser. If another Sumeru process (e.g. `mcp-stdio`) renewed it first, Sumeru picks up that one. If the provider rejects the refresh (revoked or expired), the call fails with `<name> session expired; sign in again`; click **Sign in** again, or ask your agent to. If the provider just can't be reached, your sign-in is kept and the next call tries again.
 
 ## Sign in from your agent
 
@@ -24,7 +24,7 @@ Any other https address that forwards to `127.0.0.1:7342` works too. Nothing lis
 
 - It's used for links from an agent and `sumeru servers login --no-browser`. Sign-ins you start in the app still finish on the same computer.
 - Providers see the address. The first sign-in to each MCP registers Sumeru with the provider again.
-- If a provider refuses the address, or you use your own OAuth app (No DCR), paste the page's address as above.
+- If a provider refuses the address, or you use your own OAuth app (No DCR), paste the page's address to the agent as above. For `sumeru servers login`, open that address on the computer running Sumeru instead, e.g. `curl '<address>'`, while the command waits.
 
 ## Paths
 

@@ -346,8 +346,9 @@ Task<Result<IssuedTokens>> token_request(Services& services, std::string endpoin
       services, HttpRequest{.method = bhttp::verb::post, .url = std::move(endpoint),
                             .headers = {{"Content-Type", "application/x-www-form-urlencoded"}},
                             .body = form_encode(form)});
-  if (!response) {
-    co_return fail(redact(response.error()));
+  if (!response || response->status == 429 || response->status >= 500) {
+    co_return fail(std::string{kUnavailable} + (response ? "token exchange HTTP " + status_text(response->status) + ": " + redact(response->body)
+                                                         : redact(response.error())));
   }
   auto parsed = parse_json<TokenResponse>(response->body);
   if (!parsed) {

@@ -4,6 +4,7 @@
 #include "gateway/mcp.hpp"
 #include "mcp_fixture.hpp"
 #include "oauth/oauth.hpp"
+#include "secrets_peer.hpp"
 
 #include <doctest/doctest.h>
 
@@ -49,6 +50,7 @@ struct FakeMcp {
 /// The engine with one signed-out MCP, `m`, and its fake upstream.
 struct Env {
   Env() {
+    fake.base = test::url(acceptor, "");
     engine.run([](Env& env) -> Task<bool> {
       env.engine.app->config.servers = {{.id = "m", .name = "Fake", .enabled = true,
                                          .transport = HttpTransport{.url = env.fake.base + "/mcp", .header_keys = {}, .has_bearer = false}},
@@ -67,9 +69,9 @@ struct Env {
     return field(field(parse_json<Value>(reply).value_or(Value{}), "result"), "structuredContent");
   }
 
+  FakeMcp fake{};  ///< before the engine: its thread serves this until it stops
   test::Engine engine{};
   test::tcp::acceptor acceptor = test::listen(engine.ctx);
-  FakeMcp fake{test::url(acceptor, "")};
 };
 
 /// @param reply a pending reply. @return the callback address a browser would end on.
@@ -101,6 +103,7 @@ TEST_CASE("with a sign-in address, the pasted fallback comes from there") {
   REQUIRE(env.engine.run(dispatch(app, "set_callback_url", R"({"url":"https://mac.example.ts.net:7342"})", nullptr)).has_value());
   const auto pending = env.call(app, R"({"mcp_id":"m"})");
   CHECK(string_of(field(pending, "url")).contains("redirect_uri=https%3A%2F%2Fmac.example.ts.net%3A7342%2Foauth%2Fcallback"));
+  REQUIRE(env.engine.run(dispatch(app, "set_callback_url", R"({"url":null})", nullptr)).has_value());  // the open link keeps its address
   const auto address = "https://mac.example.ts.net:7342/oauth/callback" + callback(pending).substr(kRedirectUri.size());
   CHECK(string_of(field(env.call(app, R"({"mcp_id":"m","callback_url":")" + address + "\"}"), "status")) == "signed_in");
 }
@@ -148,6 +151,8 @@ TEST_CASE("mcp-stdio asks the running engine, then uses the new sign-in") {
     const auto* http = server ? std::get_if<HttpTransport>(&server->transport) : nullptr;
     co_return http != nullptr && http->has_bearer;
   }(stdio)));
+  SecretsTestPeer::since(stdio.secrets) = 1;  // a keychain prompt keeps the new secrets waiting
+  CHECK(string_of(field(env.call(stdio, R"({"mcp_id":"m"})"), "notice")) == kKeychainPrompt);
 }
 
 }  // namespace

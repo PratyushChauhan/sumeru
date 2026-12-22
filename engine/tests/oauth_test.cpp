@@ -72,7 +72,7 @@ struct FakeAuth {
       co_await test::respond(socket, refused ? 400 : 201, refused ? "invalid_redirect_uri" : R"({"client_id":"dcr-id"})", "application/json");
     } else if (target == "/token") {
       token_form = decode(request.body());
-      if (token_form["grant_type"] == "refresh_token") {
+      if (token_form["grant_type"] == "refresh_token" && token_status == 200) {
         const bool ok = token_form["refresh_token"] == "rt" && token_form["client_id"] == "cid";
         co_await test::respond(socket, ok ? 200 : 400,
                                ok ? R"({"access_token":"new","refresh_token":"rt2"})" : R"({"error":"invalid_grant"})",
@@ -350,7 +350,7 @@ TEST_CASE("token_request reads tokens and provider errors as Rust did") {
   }
   env.fake.token_status = 500;
   env.fake.token_reply = "{}";
-  CHECK(test::run(env.ctx, request()).error_or("") == "token exchange HTTP 500 Internal Server Error: {}");
+  CHECK(test::run(env.ctx, request()).error_or("") == "the sign-in server is unavailable: token exchange HTTP 500 Internal Server Error: {}");
   env.fake.token_reply = "oops";
   CHECK(test::run(env.ctx, request()).error_or("").ends_with(": oops"));
 }
@@ -493,6 +493,10 @@ TEST_CASE("a sign-in from another device ends at the callback address, unless th
 
   env.fake.loopback_only = true;
   CHECK(sign_in("https://other.example.ts.net/oauth/callback") == kRedirectUri);
+  env.fake.loopback_only = false;
+  CHECK(env.secrets.store_oauth_client("m", "public-app", std::nullopt, std::string{kRedirectUri}).has_value());
+  CHECK(sign_in(address) == kRedirectUri);  // the user's own app, saved without a secret
+  CHECK(env.secrets.oauth_client_callback("m").value_or(std::nullopt) == kRedirectUri);
   CHECK(env.secrets.store_oauth_client("m", "own-app", "secret").has_value());
   CHECK(sign_in(address) == kRedirectUri);  // the user's own app only has the documented address
   CHECK(env.secrets.oauth_client_id("m").value_or(std::nullopt) == "own-app");
@@ -518,6 +522,7 @@ TEST_CASE("authorize uses the caller's client, requires secrets, and needs DCR o
   CHECK(env.fake.token_form["client_id"] == "mine");
   CHECK(env.fake.token_form["client_secret"] == "shh");
   CHECK(env.secrets.oauth_client_secret("own").value_or(std::nullopt) == "shh");
+  CHECK(env.secrets.oauth_client_callback("own").value_or(std::nullopt) == kRedirectUri);  // kept as the user's own
   request.mcp_id = " ";
   CHECK(test::run(env.ctx, authorize(env.services, request, &channel)).error_or("") == "mcp id is required");
 }
@@ -572,9 +577,11 @@ TEST_CASE("refresh trades the saved refresh token, or says why it can't") {
   CHECK(env.secrets.bearer("r").value_or(std::nullopt) == "new");
   CHECK(env.secrets.oauth_refresh("r").value_or(std::nullopt) == "rt2");
   const auto rejected = test::run(env.ctx, refresh(env.services, url, "r"));  // rt2 is not accepted
-  CHECK(rejected.error_or("") == "token exchange failed: invalid_grant");
+  CHECK(rejected.error_or("") == "session expired; sign in again (token exchange failed: invalid_grant)");
+  env.fake.token_status = 503;  // an outage doesn't end the sign-in
+  CHECK(test::run(env.ctx, refresh(env.services, url, "r")).error_or("").starts_with("couldn't renew the sign-in (the sign-in server is unavailable"));
   CHECK(test::run(env.ctx, refresh(env.services, env.fake.base + "/plain", "r")).error_or("") ==
-        "this MCP no longer advertises OAuth");
+        "session expired; sign in again (this MCP no longer advertises OAuth)");
 }
 
 }  // namespace

@@ -52,7 +52,8 @@ class Secrets {
 
   /// @return ok once the vault is re-read, picking up other processes' writes.
   Status reload();
-  /// As `reload`, but a vault already loaded will do when the keychain keeps this waiting for 2 s.
+  /// As `reload`, but a vault already loaded will do when the keychain keeps this waiting for 2 s
+  /// (then `waiting()` is true).
   /// @param writer the vault writer. Blocks: call it on another thread. @return ok, or the read's error.
   Status reload_soon(asio::thread_pool& writer);
 
@@ -84,7 +85,7 @@ class Secrets {
   Status store_bearer(std::string_view mcp_id, std::string_view token);
 
   /// @param mcp_id MCP id. @param client_id OAuth client id. @param client_secret empty or absent removes it.
-  /// @param callback the remote callback address it is registered for, if any. @return ok after one write.
+  /// @param callback `Client::callback`, if any. @return ok after one write.
   Status store_oauth_client(std::string_view mcp_id, std::string_view client_id,
                             std::optional<std::string_view> client_secret, const std::optional<std::string>& callback = std::nullopt);
   MaybeSecret oauth_client_callback(std::string_view mcp_id);

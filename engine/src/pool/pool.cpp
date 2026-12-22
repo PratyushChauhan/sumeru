@@ -17,7 +17,6 @@ constexpr std::chrono::seconds kCloseTimeout{2};
 /// cannot hold its pool slot (and with it invalidate/clear/stop) forever.
 constexpr std::chrono::seconds kConnectTimeout{30};
 
-constexpr std::string_view kExpired = " session expired; sign in again";
 
 struct Cached {
   std::shared_ptr<McpClient> client;
@@ -79,7 +78,7 @@ struct Pool::Impl {
 };
 
 /// @param server server. @return true when an OAuth refresh stored a new bearer; false when it has
-/// no bearer; an error asking to sign in again when the refresh is rejected.
+/// no bearer; an error when it fails.
 Task<Result<bool>> Pool::Impl::refresh_bearer(const McpServer& server) {
   const auto* http = std::get_if<HttpTransport>(&server.transport);
   if (http == nullptr || !http->has_bearer) {
@@ -87,7 +86,7 @@ Task<Result<bool>> Pool::Impl::refresh_bearer(const McpServer& server) {
   }
   auto refreshed = co_await refresh(services, http->url, server.id);
   if (!refreshed) {
-    co_return fail(server.name + std::string{kExpired} + " (" + refreshed.error() + ")");
+    co_return fail(server.name + " " + refreshed.error());
   }
   co_return *refreshed;
 }

@@ -346,10 +346,11 @@ void reread_config(App& app) {
   }
 }
 
-/// @param app app state (mcp-stdio's). @param id MCP id. @return after rereading what the engine saved for it.
-Task<void> pick_up_sign_in(App& app, std::string id) {
+/// @param app app state (mcp-stdio's). @param id MCP id. @return after rereading what the engine saved
+/// for it (its secrets, unless the keychain keeps them waiting).
+Task<void> pick_up_edit(App& app, std::string id) {
   reread_config(app);
-  log_err("can't reread secrets", co_await off_worker(app.vault_writer, [&app] { return app.secrets.reload(); }));
+  log_err("can't reread secrets", co_await off_worker(app.workers, [&app] { return app.secrets.reload_soon(app.vault_writer); }));
   co_await app.pool.invalidate(std::move(id));
 }
 
@@ -403,7 +404,8 @@ Task<std::string> manage_sumeru(App& app, const std::string& key_id, const Json:
     co_return pool_error(result.error());
   }
   if (stdio) {
-    reread_config(app);
+    const auto* id = params == args.end() ? nullptr : field(params->second, "id");
+    co_await pick_up_edit(app, is_string(id) ? id->get_string() : "");
   }
   co_return structured(R"({"result":)" + (action == "list_keys" ? without_tokens(*result) : *result) + "}", false);
 }
@@ -425,7 +427,10 @@ Task<std::string> sign_in_mcp(App& app, const std::string& key_id, const Json::o
     co_return pool_error(result.error());
   }
   if (stdio && result->contains(R"("signed_in")")) {
-    co_await pick_up_sign_in(app, server->id);
+    co_await pick_up_edit(app, server->id);
+    if (app.secrets.waiting()) {
+      co_return structured(R"({"notice":)" + dump(std::string{kKeychainPrompt}) + R"(,"status":"signed_in"})", false);
+    }
   }
   co_return structured(*result, false);
 }
